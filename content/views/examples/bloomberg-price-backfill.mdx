@@ -85,6 +85,10 @@ In **Where conditions**:
 
 With this sample, every row matches. Delete one Bloomberg row (for example IBM) and re-run — that position should still appear with a blank `PxLast`.
 
+## Where the price file comes from
+
+This page starts after both CSVs are already loaded. A scheduled pull is [Daily PX_LAST](/workflows/examples/bloomberg-px-last): Bloomberg to File writes the extract, SQL Bulk Load lands it, and a SQL step aliases Bloomberg’s columns onto `AsOfDate`, `Security`, `SecurityType`, and `PxLast`. Bloomberg identifiers look like `AAPL US Equity`; this join uses the split security and security type, so that alias step is what makes the keys match.
+
 ## What you practiced
 
 - [LEFT join](../joins) for “keep left, fill from right”

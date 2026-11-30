@@ -262,7 +262,7 @@ Use this when the break view already exists and the close board should light up 
 | `schema` | `string` | No | Default `ref` |
 | `view_name` | `string` | No | Default `positions_with_px_last` |
 
-Both tables are already loaded. The price file itself comes from Bloomberg to File, outside this recipe. Sample: [Bloomberg price backfill](/views/examples/bloomberg-price-backfill).
+Both tables are already loaded. Produce the price file with [Daily PX_LAST](/workflows/examples/bloomberg-px-last), then shape the extract onto `AsOfDate`, `Security`, `SecurityType`, and `PxLast` before this view. Sample: [Bloomberg price backfill](/views/examples/bloomberg-price-backfill).
 
 ## month-end-close-board
 

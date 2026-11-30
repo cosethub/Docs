@@ -2,35 +2,47 @@ import { Callout } from 'nextra/components'
 
 # Custom Bloomberg to File
 
-Run custom Bloomberg pricing queries and export formatted files.
+Run a custom Bloomberg pricing request — overrides, a formula, or a layout of your own — and write a file.
 
 | | |
 | --- | --- |
 | **Category** | Finance and Accounting |
 | **Where you pick it** | Step 1: Choose Your Job Type |
 
+## When to use it
+
+| Need | Job |
+| --- | --- |
+| Current mnemonics (`PX_LAST`, reference data) for a list or a securities file | [Bloomberg to File](./bloomberg-to-file) |
+| The same fields across an absolute start and end date | [Bloomberg Historical to File](./bloomberg-historical-to-file) |
+| Overrides, a custom formula, or a response layout those jobs cannot express | **Custom Bloomberg to File** |
+
+The standard jobs already cover the Server API vs Desktop API session, yellow-key identifiers, field lists, closing-value and security-master categories, and file-name dates. Start there. Move to this job when the request itself is the gap.
+
+<Callout type="warning">
+  The public parameter catalog has no schema for this job type. Create and update workflows cannot send its `parameters` from the published contract. Configure it on the job form. Read the fields on that form as the source of truth, including any output names you map into the next job.
+</Callout>
+
 ## How it works
 
-1. Define custom pricing query.
-2. Export to destination files.
-3. Feed warehouse or recon jobs.
-
-<Callout type="info">
-  **Screenshot placeholder** (`job-custom-bloomberg-to-file-picker.png`)
-
-  Placeholder: Job type picker with Custom Bloomberg to File selected.
-</Callout>
-
-<Callout type="info">
-  **Screenshot placeholder** (`job-custom-bloomberg-to-file-config.png`)
-
-  Placeholder: Configure Job Fields for Custom Bloomberg to File.
-</Callout>
+1. Select the same [Bloomberg](/credentials/credential-types/bloomberg) account the other Bloomberg jobs use.
+2. Define the custom request on the form (the pricing query, overrides, and destination file that form shows).
+3. Put it under a **Group**. Children run **On success** / **On failure** / **Always** as usual.
+4. Map calculated folder and file outputs onto [SQL Bulk Load](./sql-bulk-load) the same way as [Bloomberg to File](./bloomberg-to-file#in-a-workflow-tree). If the form only stores the path you typed, point the next job at that folder and file.
 
 ## In a workflow tree
 
-- Add as a child under a **Group** (or under another job).
-- Give it a schedule, or **Run job based on parent status** (**On success** / **On failure** / **Always**).
-- Add children for the next step after this job finishes.
+```
+Group: Custom Bloomberg prices
+ └── Custom Bloomberg to File     [schedule or on demand]
+      └── SQL Bulk Load           [On success]
+      └── Email                   [On failure]
+```
 
-See [Configure workflow trees](../workflow-trees) and [Examples](../examples).
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Bloomberg to File](./bloomberg-to-file) | Published current-data contract |
+| [Bloomberg Historical to File](./bloomberg-historical-to-file) | Published history contract |
+| [Bloomberg credential](/credentials/credential-types/bloomberg) | Host, port, SAPI vs Desktop API |

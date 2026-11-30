@@ -4,53 +4,80 @@ Parameters for workflow **create / update** (`jobs_with_parameters[].parameters`
 
 `job_type`: `BloombergToFileJob` · [Create workflow](../jobs-workflows-write#post-workflows) · [All job schemas](./)
 
+Current fields for a security list or a securities file. Operator guide: [Bloomberg to File](/workflows/job-types/bloomberg-to-file). A start/end window is [`BloombergHistoricalToFileJob`](./bloomberg-historical-to-file-job).
+
 ## Inputs
 
 | Parameter | Type | Required | Description |
 | --- | --- | --- | --- |
-| `SourceFolder` | `string` | No | — |
-| `SourceFile` | `string` | No | — |
-| `SourceDateFormat` | `date_format` | No | Source File Name Date Format. Secondary: DateFormat |
-| `SourceDateAdjustment` | `int` | No | Source File Name Date Format |
-| `MinusForMonday` | `boolean` | No | Source File Name Date Format |
-| `OutputFolder` | `string` | No | Source File Name Date Format |
-| `OutputFile` | `string` | No | Source File Name Date Format |
-| `OutputDateFormat` | `date_format` | No | Output File Name Date Format. Secondary: DateFormat |
-| `OutputDateAdjustment` | `int` | No | Output File Name Date Format |
-| `OutputMinusForMonday` | `boolean` | No | Output File Name Date Format |
-| `CalendarId` | `foreign_key_option` | No | Output File Name Date Format. Secondary: Calendar |
-| `ListOfFields` | `CommaSeparatedValues` | Yes | — |
-| `ListOfSecurities` | `CommaSeparatedValues` | No | — |
-| `FileFormat` | `option` | Yes | — |
-| `UseServerAPI` | `boolean` | No | — |
-| `CredentialId` | `foreign_key_option` | Yes | Secondary: Credential. Credential types: BloombergApiService |
-| `EnableHeaderSecMaster` | `boolean` | No | Default: `true` |
-| `EnableHeaderClosingValues` | `boolean` | No | Default: `true` |
-| `EnableHeaderHistorical` | `boolean` | No | Default: `true` |
-| `EnableHeaderDerived` | `boolean` | No | Default: `true` |
-| `EnableHeaderCreditRisk` | `boolean` | No | Default: `true` |
-| `EnableHeaderAdhoc` | `boolean` | No | — |
-| `RetryDelayInSeconds` | `int` | No | — |
-| `TerminalUserNumber` | `int` | No | — |
-| `TerminalWs` | `int` | No | — |
-| `TerminalSn` | `int` | No | — |
-| `SourceFolderIncludeDate` | `boolean` | No | — |
-| `SourceFileIncludeDate` | `boolean` | No | — |
-| `OutputFolderIncludeDate` | `boolean` | No | — |
-| `OutputFileIncludeDate` | `boolean` | No | — |
-| `SourceFileStoreId` | `string` | No | — |
-| `OutputFileStoreId` | `string` | No | — |
-| `SourceFolderDateFormat` | `date_format` | No | Source Folder Date Format. Secondary: DateFormat |
-| `SourceFileDateFormat` | `date_format` | No | Source Folder Date Format. Secondary: DateFormat |
-| `OutputFolderDateFormat` | `date_format` | No | Source Folder Date Format. Secondary: DateFormat |
-| `OutputFileDateFormat` | `date_format` | No | Source File Date Format. Secondary: DateFormat |
+| `SourceFolder` | `string` | No | Folder of the securities file, when the universe comes from a file. |
+| `SourceFile` | `string` | No | Securities file name. |
+| `SourceDateFormat` | `date_format` | No | Date format token in the source file name. Secondary: DateFormat |
+| `SourceDateAdjustment` | `int` | No | Day offset for the source file-name date. `0` is the run date, `-1` is the prior day. |
+| `MinusForMonday` | `boolean` | No | On a Monday run, step the source file date back to Friday. |
+| `OutputFolder` | `string` | No | Folder for the Bloomberg extract. |
+| `OutputFile` | `string` | No | Extract file name. |
+| `OutputDateFormat` | `date_format` | No | Date format token in the output file name. Secondary: DateFormat |
+| `OutputDateAdjustment` | `int` | No | Day offset for the output file-name date. |
+| `OutputMinusForMonday` | `boolean` | No | On a Monday run, step the output file date back to Friday. |
+| `CalendarId` | `foreign_key_option` | No | Business calendar for file-name date adjustment. Secondary: Calendar |
+| `ListOfFields` | `CommaSeparatedValues` | Yes | Bloomberg mnemonics, comma-separated. Example: `PX_LAST,NAME,CRNCY`. |
+| `ListOfSecurities` | `CommaSeparatedValues` | No | Bloomberg identifiers, comma-separated, including the yellow key. Example: `AAPL US Equity,USGG10YR Index`. |
+| `FileFormat` | `option` | Yes | Extract layout. Allowed values are the option list on the tenant. |
+| `UseServerAPI` | `boolean` | No | `true` opens Server API (SAPI) at the credential host. `false` uses Desktop API through BBComm. |
+| `CredentialId` | `foreign_key_option` | Yes | Bloomberg session host and port. Secondary: Credential. Credential types: BloombergApiService |
+| `EnableHeaderSecMaster` | `boolean` | No | Include security-master fields (`SECMASTER`). Default: `true` |
+| `EnableHeaderClosingValues` | `boolean` | No | Include closing values such as `PX_LAST` (`CLOSINGVALUES`). Default: `true` |
+| `EnableHeaderHistorical` | `boolean` | No | Include the historical field class on this current request (`HISTORICAL`). Default: `true`. The date window is `PeriodStartDate` / `PeriodEndDate` on the historical job. |
+| `EnableHeaderDerived` | `boolean` | No | Include derived fields (`DERIVED`). Default: `true` |
+| `EnableHeaderCreditRisk` | `boolean` | No | Include credit-risk fields (`CREDITRISK`). Default: `true` |
+| `EnableHeaderAdhoc` | `boolean` | No | Include ad hoc / user-defined fields (`ADHOC`). Off unless set. |
+| `RetryDelayInSeconds` | `int` | No | Seconds to wait before retrying a failed session or request. |
+| `TerminalUserNumber` | `int` | No | Desktop API user number. Server API sessions ignore it. |
+| `TerminalWs` | `int` | No | Desktop API workstation number. |
+| `TerminalSn` | `int` | No | Desktop API serial number. |
+| `SourceFolderIncludeDate` | `boolean` | No | Write the business date into the source folder path. |
+| `SourceFileIncludeDate` | `boolean` | No | Write the business date into the source file name. |
+| `OutputFolderIncludeDate` | `boolean` | No | Write the business date into the output folder path. |
+| `OutputFileIncludeDate` | `boolean` | No | Write the business date into the output file name. |
+| `SourceFileStoreId` | `string` | No | File store that holds the securities file. |
+| `OutputFileStoreId` | `string` | No | File store that receives the extract. Empty uses the Bridge environment. |
+| `SourceFolderDateFormat` | `date_format` | No | Date format for the source folder. Secondary: DateFormat |
+| `SourceFileDateFormat` | `date_format` | No | Date format for the source file name. Secondary: DateFormat |
+| `OutputFolderDateFormat` | `date_format` | No | Date format for the output folder. Secondary: DateFormat |
+| `OutputFileDateFormat` | `date_format` | No | Date format for the output file name. Secondary: DateFormat |
 
 ## Outputs
 
 | Parameter | Type | Description |
 | --- | --- | --- |
-| `CalculatedSourceFolder` | `string` | Emitted after run — map onto a later job input |
-| `CalculatedSourceFile` | `string` | Emitted after run — map onto a later job input |
-| `CalculatedOutputFolder` | `string` | Emitted after run — map onto a later job input |
-| `CalculatedOutputFile` | `string` | Emitted after run — map onto a later job input |
+| `CalculatedSourceFolder` | `string` | Resolved securities-file folder. Map onto a later job input. |
+| `CalculatedSourceFile` | `string` | Resolved securities-file name. Map onto a later job input. |
+| `CalculatedOutputFolder` | `string` | Folder the extract was written to. Map onto a later job’s `SourceFolder`. |
+| `CalculatedOutputFile` | `string` | Extract file name. Map onto a later job’s `SourceFile`. |
 
+## Example
+
+`FileFormat` and `CredentialId` must be values the tenant accepts. The sample marks those two for you to replace.
+
+```json
+{
+  "job_type": "BloombergToFileJob",
+  "job_name": "Daily PX_LAST",
+  "parameters": [
+    { "name": "CredentialId", "value": "<Bloomberg credential id>" },
+    { "name": "UseServerAPI", "value": "true" },
+    { "name": "ListOfFields", "value": "PX_LAST" },
+    { "name": "ListOfSecurities", "value": "AAPL US Equity,MSFT US Equity,IBM US Equity" },
+    { "name": "FileFormat", "value": "<option from the job schema>" },
+    { "name": "EnableHeaderClosingValues", "value": "true" },
+    { "name": "OutputFolder", "value": "prices/bloomberg" },
+    { "name": "OutputFile", "value": "px_last.csv" },
+    { "name": "OutputFileIncludeDate", "value": "true" },
+    { "name": "OutputFileDateFormat", "value": "yyyyMMdd" },
+    { "name": "OutputDateAdjustment", "value": "0" }
+  ]
+}
+```
+
+Worked tree, including the bulk-load mapping: [Daily PX_LAST](/workflows/examples/bloomberg-px-last).

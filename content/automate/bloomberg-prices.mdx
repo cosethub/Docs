@@ -1,0 +1,47 @@
+# Bloomberg prices into a warehouse
+
+**Problem:** Positions have no price. Ops needs `PX_LAST` (or a short field list) from Bloomberg on a schedule, in a warehouse table, joined back to the book.
+
+## Recommended tree
+
+```
+Group: Daily PX_LAST
+ └── Table to CSV                 [weekdays, after the close]   ← optional; Bloomberg ids from positions
+      └── Bloomberg to File       [On success]
+           └── SQL Bulk Load      [On success]
+           └── Email              [On failure]
+```
+
+Skip **Table to CSV** when the security list is static and typed on Bloomberg to File.
+
+A date range (backfill) uses **Bloomberg Historical to File** in that same slot. **Period start** and **Period end** are absolute dates; override them on the run when the window should move each day.
+
+## Credentials
+
+| Need | Credential Hub type |
+| --- | --- |
+| BBComm or Server API host and port | Bloomberg (`BloombergApiService`) |
+| Target database | Warehouse connection (SQL Server or PostgreSQL) |
+
+Desktop API also needs the terminal user number, SN, and WS on the job, and a logged-in terminal. Server API uses **Use Server API** and the appliance’s entitlements.
+
+## Critical wiring
+
+- Securities go to Bloomberg as full identifiers (`AAPL US Equity`), which is often a different key than `Security` + `SecurityType` on the positions table.
+- On **SQL Bulk Load**, map `CalculatedOutputFolder` / `CalculatedOutputFile` from the Bloomberg job so the load reads the file this run wrote.
+- Alias the extract onto `AsOfDate`, `Security`, `SecurityType`, and `PxLast` before the backfill view. The view matches those four columns; a yellow-key identifier and a `PX_LAST` column need that alias first.
+
+## Docs to open
+
+| Step | Link |
+| --- | --- |
+| Full walkthrough | [Daily PX_LAST](/workflows/examples/bloomberg-px-last) |
+| Job fields | [Bloomberg to File](/workflows/job-types/bloomberg-to-file), [Bloomberg Historical to File](/workflows/job-types/bloomberg-historical-to-file) |
+| Credential | [Bloomberg](/credentials/credential-types/bloomberg), [Bloomberg session](/credentials/examples/bloomberg-session) |
+| Join to positions | [Bloomberg price backfill](/views/examples/bloomberg-price-backfill), recipe [`bloomberg-price-backfill`](/recipes#bloomberg-price-backfill) |
+
+## API shape
+
+`job_type` `BloombergToFileJob` or `BloombergHistoricalToFileJob`. Parameter names, required flags, and a sample `parameters` array: [BloombergToFileJob](/api/job-parameter-schemas/bloomberg-to-file-job), [BloombergHistoricalToFileJob](/api/job-parameter-schemas/bloomberg-historical-to-file-job).
+
+`PriceGenevaFromBloombergJob` is in the catalog with an empty parameter set. Price a warehouse with the jobs above. Price Geneva with a loader your tenant actually exposes.

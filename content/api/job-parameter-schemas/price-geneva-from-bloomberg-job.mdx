@@ -1,3 +1,5 @@
+import { Callout } from 'nextra/components'
+
 # `PriceGenevaFromBloombergJob`
 
 Parameters for workflow **create / update** (`jobs_with_parameters[].parameters`) and run `parameter_overrides`.
@@ -5,3 +7,7 @@ Parameters for workflow **create / update** (`jobs_with_parameters[].parameters`
 `job_type`: `PriceGenevaFromBloombergJob` · [Create workflow](../jobs-workflows-write#post-workflows) · [All job schemas](./)
 
 _No public parameters discovered._
+
+<Callout type="warning">
+  The catalog lists this job type with an empty parameter set, so create/update has nothing to send for it. Pull prices with [`BloombergToFileJob`](./bloomberg-to-file-job) or [`BloombergHistoricalToFileJob`](./bloomberg-historical-to-file-job) and load the file. Price Geneva through a job your tenant exposes, such as [`GenevaLoaderJob`](./geneva-loader-job), using the `RecordType` that loader expects.
+</Callout>

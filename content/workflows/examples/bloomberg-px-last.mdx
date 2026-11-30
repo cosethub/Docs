@@ -1,0 +1,88 @@
+import { Callout } from 'nextra/components'
+
+# Daily PX_LAST
+
+**Goal:** After the close, request `PX_LAST` from Bloomberg, land the extract in a warehouse table, and leave it ready for the [price backfill view](/views/examples/bloomberg-price-backfill).
+
+## Tree
+
+```
+Group: Daily PX_LAST
+ └── Bloomberg to File        [weekdays 18:30]
+      └── SQL Bulk Load       [On success]
+      └── Email               [On failure]
+```
+
+<Callout type="info">
+  **Screenshot placeholder** (`example-bloomberg-px-last-tree.png`)
+
+  Placeholder: Bloomberg to File, with SQL Bulk Load on success and Email on failure.
+</Callout>
+
+## 1. Bloomberg session
+
+Credential type: [Bloomberg](/credentials/credential-types/bloomberg). Worked values: [Bloomberg session](/credentials/examples/bloomberg-session).
+
+| Setting | Example |
+| --- | --- |
+| **Server Host** | `localhost` when BBComm is on the Bridge, otherwise the Server API host |
+| **Server Port** | `8194` |
+
+## 2. Bloomberg to File
+
+Job type: [Bloomberg to File](../job-types/bloomberg-to-file)
+
+| Setting | Example |
+| --- | --- |
+| **Bloomberg account** | `Bridge Bloomberg` |
+| **Use Server API** | On for an appliance. Off for Desktop API, with terminal user number, SN, and WS filled in. |
+| **List of fields** | `PX_LAST` |
+| **List of securities** | `AAPL US Equity, MSFT US Equity, IBM US Equity, USGG10YR Index, EURUSD Curncy` |
+| **Closing values** | On (default). This is the category `PX_LAST` belongs to. |
+| **File format** | The delimited option your tenant offers |
+| **Output folder** | `prices/bloomberg` |
+| **Output file** | `px_last.csv` |
+| **Include date in file** | On |
+| **File date format** | `yyyyMMdd` |
+| **Date adjustment** | `0` when the job runs after the close you want |
+
+When the universe is the book, schedule [Table to CSV](../job-types/table-to-csv) of Bloomberg identifiers (`AAPL US Equity`, one per row) as the parent, and map that CSV onto **Source Folder** / **Source File**.
+
+## 3. SQL Bulk Load (On success)
+
+Job type: [SQL Bulk Load](../job-types/sql-bulk-load)
+
+**Output mapping** on the load:
+
+| Use output from job | Available job outputs | Map to input |
+| --- | --- | --- |
+| Bloomberg to File | `CalculatedOutputFolder` | **Source Folder** |
+| Bloomberg to File | `CalculatedOutputFile` | **Source File** |
+
+| Setting | Example |
+| --- | --- |
+| **Table** | `ref.bloomberg_px_last_raw` |
+| **First row has headers** | On |
+
+The raw extract uses Bloomberg’s column names. The backfill view expects `AsOfDate`, `Security`, `SecurityType`, and `PxLast`. Add a [SQL Text/Procedure](../job-types/sql-text-procedure) (or a warehouse view) that:
+
+- takes the as-of date from the file name (`yyyyMMdd`) or from a date column
+- splits `AAPL US Equity` into the security and security type your positions table uses, or joins a security master that already has both the Bloomberg id and those keys
+- aliases `PX_LAST` to `PxLast`
+
+Then build [Bloomberg price backfill](/views/examples/bloomberg-price-backfill), or apply the [`bloomberg-price-backfill`](/recipes#bloomberg-price-backfill) recipe.
+
+## 4. Alert if Bloomberg fails
+
+[Email](../job-types/email) under Bloomberg to File with **On failure**. Session errors (nothing listening on `8194`) and entitlement errors (field or security refused) both fail the job.
+
+## History
+
+A one-off range uses [Bloomberg Historical to File](../job-types/bloomberg-historical-to-file) in place of Bloomberg to File. Set **Period start** and **Period end** to absolute dates. Those two fields stay put across scheduled runs; override them on the run when the window should move.
+
+## What you practiced
+
+- A Bloomberg credential plus Server API or Desktop API identity
+- A current `PX_LAST` request with yellow-key identifiers
+- Output mapping into SQL Bulk Load
+- Shaping the extract onto the keys the price view joins

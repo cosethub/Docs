@@ -2,35 +2,135 @@ import { Callout } from 'nextra/components'
 
 # Bloomberg to File
 
-Pull Bloomberg data for securities (list or CSV) and write files.
+Request **current** Bloomberg fields for a list of securities, or for a securities file, and write an extract.
+
+Use this for a same-day price or reference pull (`PX_LAST`, `NAME`, `ID_ISIN`). A start/end history window belongs on [Bloomberg Historical to File](./bloomberg-historical-to-file).
 
 | | |
 | --- | --- |
 | **Category** | Finance and Accounting |
+| **Job type key** | `BloombergToFileJob` |
 | **Where you pick it** | Step 1: Choose Your Job Type |
+
+## When to use it
+
+| Need | Job |
+| --- | --- |
+| Current fields for a book or a static list | **Bloomberg to File** |
+| History across a start date and an end date | [Bloomberg Historical to File](./bloomberg-historical-to-file) |
+| Overrides, a custom formula, or a layout of your own | [Custom Bloomberg to File](./custom-bloomberg-to-file) |
 
 ## How it works
 
-1. Configure Bloomberg account settings.
-2. Provide securities list or CSV.
-3. Save output for pricing/repair workflows.
+1. Select a [Bloomberg](/credentials/credential-types/bloomberg) credential (host and port of BBComm or Server API).
+2. Turn **Use Server API** on for an appliance. For Desktop API, leave it off and set the terminal user number, SN, and WS. The terminal must be logged in.
+3. Name the fields (`PX_LAST`) and the securities (`AAPL US Equity`), or point at a securities file from an earlier job.
+4. Turn on the Bloomberg field categories those mnemonics belong to. Closing values cover `PX_LAST`.
+5. Write the extract to a file store. Map `CalculatedOutputFolder` / `CalculatedOutputFile` into [SQL Bulk Load](./sql-bulk-load) or the next job.
+
+Full tree: [Daily PX_LAST](../examples/bloomberg-px-last).
+
+## Configure Job Fields
+
+### Account
+
+| Field | API name | Required | Notes |
+| --- | --- | --- | --- |
+| **Bloomberg account** | `CredentialId` | Yes | Credential type `BloombergApiService`. Host and port only. |
+| **Use Server API** | `UseServerAPI` | No | On for SAPI / B-PIPE. Off for Desktop API through BBComm. |
+| **Terminal user number** | `TerminalUserNumber` | No | Desktop API user number. Server API ignores it. |
+| **Terminal SN** | `TerminalSn` | No | Desktop API serial number. |
+| **Terminal WS** | `TerminalWs` | No | Desktop API workstation number. |
+| **Retry delay (seconds)** | `RetryDelayInSeconds` | No | Wait before retrying a failed session or request. |
+
+Setup walkthrough: [Bloomberg session](/credentials/examples/bloomberg-session).
+
+### Securities
+
+Send Bloomberg the full identifier, including the yellow key: `AAPL US Equity`, `USGG10YR Index`, `EURUSD Curncy`. Positions tables that store `AAPL` and `Equity` in separate columns need a security-master column (or a calculated column) that already contains that identifier.
+
+| Field | API name | Required | Notes |
+| --- | --- | --- | --- |
+| **List of securities** | `ListOfSecurities` | No | Comma-separated identifiers. Use for a short static universe. |
+| **Source file store** | `SourceFileStoreId` | No | Store that holds the securities file. |
+| **Source folder** / **Source file** | `SourceFolder`, `SourceFile` | No | Securities file produced by an earlier job, usually [Table to CSV](./table-to-csv). |
+
+Use the list or the file. If you set both, run once and confirm which universe Bloomberg received before you trust the extract.
+
+### Fields
+
+| Field | API name | Required | Notes |
+| --- | --- | --- | --- |
+| **List of fields** | `ListOfFields` | Yes | Comma-separated mnemonics. Example: `PX_LAST` or `PX_LAST,NAME,CRNCY`. |
+| **File format** | `FileFormat` | Yes | Extract layout. Allowed values are the option list on your tenant. Pick the delimited option [SQL Bulk Load](./sql-bulk-load) can parse. |
+
+A mnemonic returns when its category below is enabled and the Server API user or the terminal user is entitled to it.
+
+| Field | API name | Default | Bloomberg category |
+| --- | --- | --- | --- |
+| **Security master** | `EnableHeaderSecMaster` | On | `SECMASTER` — name, ISIN, currency, and similar |
+| **Closing values** | `EnableHeaderClosingValues` | On | `CLOSINGVALUES` — `PX_LAST` and other closes |
+| **Historical fields** | `EnableHeaderHistorical` | On | `HISTORICAL` — historical field class on this current request. The date window is [Bloomberg Historical to File](./bloomberg-historical-to-file). |
+| **Derived** | `EnableHeaderDerived` | On | `DERIVED` |
+| **Credit risk** | `EnableHeaderCreditRisk` | On | `CREDITRISK` |
+| **Ad hoc** | `EnableHeaderAdhoc` | Off | `ADHOC` — user-defined fields |
 
 <Callout type="info">
-  **Screenshot placeholder** (`job-bloomberg-to-file-picker.png`)
-
-  Placeholder: Job type picker with Bloomberg to File selected.
+  For a plain `PX_LAST` file, leave the defaults. Turn a category off only when you mean to exclude that class. Turn **Ad hoc** on when the mnemonic is a user-defined field.
 </Callout>
 
-<Callout type="info">
-  **Screenshot placeholder** (`job-bloomberg-to-file-config.png`)
+### Output file
 
-  Placeholder: Configure Job Fields for Bloomberg to File.
-</Callout>
+| Field | API name | Required | Notes |
+| --- | --- | --- | --- |
+| **Output file store** | `OutputFileStoreId` | No | Store that receives the extract. Empty uses the Bridge environment. |
+| **Output folder** / **Output file** | `OutputFolder`, `OutputFile` | No | Example: folder `prices/bloomberg`, file `px_last.csv`. |
+| **Include date in folder** | `OutputFolderIncludeDate` | No | Write the business date into the folder path. |
+| **Include date in file** | `OutputFileIncludeDate` | No | Write the business date into the file name. |
+| **Folder date format** | `OutputFolderDateFormat` | No | DateFormat catalog. Example: `yyyyMMdd`. |
+| **File date format** | `OutputFileDateFormat` | No | Date format for the file-name date. |
+| **Output date format** | `OutputDateFormat` | No | Date format applied to the output file name. |
+| **Date adjustment** | `OutputDateAdjustment` | No | Day offset. `0` is the run date. `-1` is the prior day. |
+| **Minus for Monday** | `OutputMinusForMonday` | No | On a Monday run, step the file date back to Friday. |
+| **Calendar** | `CalendarId` | No | Business calendar honored by the date adjustment. |
+
+The same date controls exist for the **source** file (`SourceFolderIncludeDate`, `SourceFileIncludeDate`, `SourceFolderDateFormat`, `SourceFileDateFormat`, `SourceDateFormat`, `SourceDateAdjustment`, `MinusForMonday`). Use them when yesterday’s securities file is the universe.
+
+## After the file lands
+
+Bloomberg’s extract is Bloomberg’s layout (identifier, field mnemonics, and whatever status columns the format includes). The [price backfill view](/views/examples/bloomberg-price-backfill) joins on `AsOfDate`, `Security`, `SecurityType`, and `PxLast`.
+
+Put a SQL step between the load and that view when the extract uses different names:
+
+- As-of date from the file-name date, or from a date column on a historical extract
+- Security and security type split out of `AAPL US Equity`, or stored already split in your security master
+- `PX_LAST` aliased to `PxLast`
 
 ## In a workflow tree
 
-- Add as a child under a **Group** (or under another job).
-- Give it a schedule, or **Run job based on parent status** (**On success** / **On failure** / **Always**).
-- Add children for the next step after this job finishes.
+```
+Group: Daily PX_LAST
+ └── Bloomberg to File          [weekdays, after the close]
+      └── SQL Bulk Load         [On success]
+      └── Email                 [On failure]
+```
 
-See [Configure workflow trees](../workflow-trees) and [Examples](../examples).
+On **SQL Bulk Load**, map this job’s outputs:
+
+| Use output from job | Available job outputs | Map to input |
+| --- | --- | --- |
+| Bloomberg to File | `CalculatedOutputFolder` | **Source Folder** |
+| Bloomberg to File | `CalculatedOutputFile` | **Source File** |
+
+`CalculatedSourceFolder` and `CalculatedSourceFile` are the resolved securities-file path, when you passed one.
+
+Universe from positions: schedule [Table to CSV](./table-to-csv) first (one Bloomberg identifier per row), child **Bloomberg to File** on success, and map the CSV onto **Source Folder** / **Source File**.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Daily PX_LAST](../examples/bloomberg-px-last) | End-to-end tree |
+| [Bloomberg credential](/credentials/credential-types/bloomberg) | Host, port, SAPI vs Desktop API |
+| [Bloomberg Historical to File](./bloomberg-historical-to-file) | Date-range backfill |
+| [Job parameter schema](/api/job-parameter-schemas/bloomberg-to-file-job) | API `parameters` for create/update |
