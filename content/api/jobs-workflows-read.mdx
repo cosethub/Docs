@@ -2,7 +2,7 @@ import { Tabs } from 'nextra/components'
 
 # Jobs & workflows — read
 
-Discover job types, inspect definitions, poll runs, list workflows, load AI workflow builder chats, and fetch **AI error analysis** for failed runs.
+Discover job types, inspect definitions, poll runs, list workflows, load AI workflow builder chats, read **workflow logs**, and fetch **AI error analysis** for failed runs.
 
 > **Base:** `/api/v1`  
 > **Auth:** `Authorization: Bearer {token}`  
@@ -19,6 +19,10 @@ Discover job types, inspect definitions, poll runs, list workflows, load AI work
 | `GET` | [`/jobs/{jobId}/runs`](#get-jobsjobidruns) | Run history |
 | `GET` | [`/jobs/{jobId}/error-analysis`](#get-jobsjobiderror-analysis) | AI analysis (root or sub job) |
 | `GET` | [`/job-runs/{runId}`](#get-job-runsrunid) | Run status + outputs |
+| `GET` | [`/logs`](#get-logs) | Log lines the caller can read |
+| `GET` | [`/workflows/{workflowId}/logs`](#get-workflowworkflowidlogs) | Log lines for one workflow |
+| `GET` | [`/jobs/{jobId}/logs`](#get-jobsjobidlogs) | Log lines for one job |
+| `GET` | [`/job-runs/{runId}/logs`](#get-job-runsrunidlogs) | Log lines for one run |
 | `GET` | [`/job-runs/{runId}/error-analysis`](#get-job-runsruniderror-analysis) | AI analysis for a run |
 | `GET` | [`/workflows`](#get-workflows) | List workflows |
 | `GET` | [`/workflows/{workflowId}`](#get-workflowsworkflowid) | Workflow detail |
@@ -83,6 +87,23 @@ Same shapes used on create/get workflow — see [write](./jobs-workflows-write#c
 | `exception` | `string \| null` | Detail only |
 | `has_children` | `boolean` | Detail only |
 | `children` | `JobRunDetail[]` | Detail only |
+
+### `WorkflowLogLine`
+
+One line from a workflow run. Credential secrets and secret parameter values are removed before the line is stored.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `log_id` | `string` | Opaque line id |
+| `sequence` | `integer` | Order within the run. Pass the last value as `after_sequence` to read the next page |
+| `run_id` | `string` | Run that wrote the line |
+| `root_run_id` | `string` | Root run when this line is from a child job |
+| `workflow_id` | `integer` | Workflow the run belongs to |
+| `job_id` | `integer` | Job in the tree |
+| `job_name` | `string` | Job display name |
+| `level` | `string` | `debug`, `info`, `warning`, `error` |
+| `message` | `string` | Line text |
+| `timestamp` | `string` | ISO 8601 |
 
 ### `WorkflowErrorAnalysis`
 
@@ -369,7 +390,8 @@ To **trigger** the log analysis agent for a root job id (instead of only reading
 
 | HTTP | `code` | When |
 | --- | --- | --- |
-| `404` | `not_found` | Unknown job, no failed run, or analysis not ready / disabled |
+| `404` | `not_found` | Unknown job, no failed run, analysis not ready / disabled, or workflow access is `no_access` |
+| `403` | `forbidden` | Caller can see the job’s workflow, and workflow access is below `logs` |
 
 ### Example
 
@@ -467,7 +489,7 @@ Failed and partially failed runs are analyzed automatically when workflow log an
 | HTTP | `code` | When |
 | --- | --- | --- |
 | `404` | `not_found` | Unknown run, analysis not ready, or feature disabled |
-| `403` | `forbidden` | Caller lacks AI log summary / workflow read access |
+| `403` | `forbidden` | Caller can see the run, and workflow access is below `logs` |
 
 ### Example
 
@@ -726,7 +748,7 @@ Same `WorkflowErrorAnalysis` shape as [`GET /jobs/{jobId}/error-analysis`](#get-
 | HTTP | `code` | When |
 | --- | --- | --- |
 | `404` | `not_found` | Unknown workflow, no analysis yet, or feature disabled |
-| `403` | `forbidden` | Caller cannot read AI log summaries / this workflow |
+| `403` | `forbidden` | Caller can see the workflow, and workflow access is below `logs` |
 
 ### Example
 
@@ -761,6 +783,170 @@ data = response.json()
 
   </Tabs.Tab>
 </Tabs>
+
+---
+
+## Workflow logs
+
+Log lines for a workflow, a job, or one run. Run status stays on [`GET /job-runs/{runId}`](#get-job-runsrunid). AI error analysis stays on the `error-analysis` routes. Both analysis routes also require workflow access `logs` or `write`.
+
+> **Scopes:** `logs:read`  
+> **Status:** Planned
+
+### Who can read a line
+
+Access is set on the workflow (the Permissions flyout). Levels are cumulative: `write` includes `logs`, and `logs` includes `read`.
+
+| Level | Log routes |
+| --- | --- |
+| `no_access` | Hidden. A direct log call for that workflow is `404`. |
+| `read` | `403`. The caller can still open the workflow and poll run status. |
+| `logs` | Lines and error analysis. |
+| `write` | Same as `logs`. |
+
+Every workflow has a **default rule** for **All other users**. A user with no user row and no matching group row gets that level. A user or group row replaces the default for that principal. When both a user row and a group row match, the caller keeps the higher level. **No access** on the user overrides a group.
+
+`GET /logs` returns only lines whose workflow resolves to `logs` or `write`. Other workflows are left out of `items`. A Users key uses that user. A Full Access key is `write` on every workflow in the org. A Read Only key can call these routes and cannot change grants.
+
+### Shared query parameters
+
+| Name | Type | Default | Description |
+| --- | --- | --- | --- |
+| `level` | `string` | — | `debug`, `info`, `warning`, or `error` |
+| `q` | `string` | — | Substring match on `message` |
+| `since` | `string` | — | ISO 8601. Lines at or after this time |
+| `until` | `string` | — | ISO 8601. Lines before this time |
+| `include_children` | `boolean` | `false` | On a root run, include lines from child jobs |
+| `page` | `integer` | `1` | 1-based |
+| `page_size` | `integer` | `25` | Max `100` |
+| `after_sequence` | `integer` | — | Return lines with `sequence` greater than this value |
+
+`GET /logs` also accepts `workflow_id`, `job_id`, and `run_id`.
+
+### `GET /logs`
+
+Lines from every workflow this caller can read logs for.
+
+| | |
+| --- | --- |
+| **Scopes** | `logs:read` |
+
+#### Response `200 OK`
+
+```json
+{
+  "items": [
+    {
+      "log_id": "log_1842",
+      "sequence": 1842,
+      "run_id": "rjh_8f3a",
+      "root_run_id": "rjh_8f3a",
+      "workflow_id": 1001,
+      "job_id": 1042,
+      "job_name": "FTP Download",
+      "level": "error",
+      "message": "SFTP auth failed for host sftp.custodian.example",
+      "timestamp": "2026-07-09T14:22:40Z"
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "page_size": 100,
+    "total_count": 1,
+    "has_more": false
+  }
+}
+```
+
+---
+
+### `GET /workflows/{workflowId}/logs`
+
+Lines for one workflow, across runs. Same query parameters and `WorkflowLogLine` page as [`GET /logs`](#get-logs).
+
+| | |
+| --- | --- |
+| **Scopes** | `logs:read` |
+
+`404` when the workflow is missing or the caller’s access is `no_access`. `403` when access is `read`.
+
+---
+
+### `GET /jobs/{jobId}/logs`
+
+Lines for one job across runs. The check uses the workflow that contains `jobId`. Same query parameters and page shape.
+
+| | |
+| --- | --- |
+| **Scopes** | `logs:read` |
+
+---
+
+### `GET /job-runs/{runId}/logs`
+
+Lines for one run. This is the call to make after a failure.
+
+| | |
+| --- | --- |
+| **Scopes** | `logs:read` |
+
+The run does not have its own grant list. The route loads the run’s workflow and applies that workflow’s default rule and user or group rows.
+
+#### Response `200 OK`
+
+Same page as [`GET /logs`](#get-logs). With `include_children=true` on a root run, child job lines are included and each line keeps its own `job_id`.
+
+#### Errors
+
+| HTTP | `code` | When |
+| --- | --- | --- |
+| `404` | `not_found` | Unknown run, or the caller’s access on that workflow is `no_access` |
+| `403` | `forbidden` | Caller can see the run, and workflow access is `read` |
+
+#### Example
+
+Errors for one run, including child jobs:
+
+<Tabs items={['JavaScript', 'Python']}>
+  <Tabs.Tab>
+
+```js
+const params = new URLSearchParams({
+  level: "error",
+  include_children: "true",
+  page_size: "100",
+});
+
+const response = await fetch(
+  `https://portal.cosethub.com/api/v1/job-runs/${process.env.RUN_ID}/logs?${params}`,
+  {
+    headers: { Authorization: `Bearer ${process.env.ACCESS_TOKEN}` },
+  },
+);
+
+const data = await response.json();
+```
+
+  </Tabs.Tab>
+  <Tabs.Tab>
+
+```python
+import os
+import requests
+
+response = requests.get(
+    f"https://portal.cosethub.com/api/v1/job-runs/{os.environ['RUN_ID']}/logs",
+    headers={"Authorization": f"Bearer {os.environ['ACCESS_TOKEN']}"},
+    params={"level": "error", "include_children": True, "page_size": 100},
+)
+response.raise_for_status()
+data = response.json()
+```
+
+  </Tabs.Tab>
+</Tabs>
+
+Pass `after_sequence` from the last line until `pagination.has_more` is false.
 
 ---
 

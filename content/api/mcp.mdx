@@ -55,7 +55,7 @@ Everything documented under Public API **except**:
 | [Checklists](./checklists) | Boards, items, run, history | Period-close automation |
 | [Permissions & groups](./permissions) | Groups, users, table/view ACL | Admin agents only; gate behind `permissions:write` |
 | [File stores](./file-stores) | Browse, upload, download URLs | File landing zones for pipelines |
-| [Jobs & workflows — read](./jobs-workflows-read) | Types, definitions, runs, error analysis | Discover and inspect |
+| [Jobs & workflows — read](./jobs-workflows-read) | Types, definitions, runs, workflow logs, error analysis | Discover and inspect. Log tools return lines only when workflow access is `logs` or `write` |
 | [Jobs & workflows — write](./jobs-workflows-write) | Run job, create workflow, AI chat | Trigger and mutate |
 | [Recipes](./recipes) | Catalog and apply | Coming soon. List, read, apply, poll |
 
@@ -137,6 +137,10 @@ Tools marked **read** vs **write** for Read Only API keys.
 | `coset_list_job_runs` | `GET /jobs/{jobId}/runs` | R |
 | `coset_get_job_error_analysis` | `GET /jobs/{jobId}/error-analysis` | R |
 | `coset_get_job_run` | `GET /job-runs/{runId}` | R |
+| `coset_list_logs` | `GET /logs` | R |
+| `coset_get_workflow_logs` | `GET /workflows/{workflowId}/logs` | R |
+| `coset_get_job_logs` | `GET /jobs/{jobId}/logs` | R |
+| `coset_get_job_run_logs` | `GET /job-runs/{runId}/logs` | R |
 | `coset_get_job_run_error_analysis` | `GET /job-runs/{runId}/error-analysis` | R |
 | `coset_list_workflows` | `GET /workflows` | R |
 | `coset_get_workflow` | `GET /workflows/{workflowId}` | R |
@@ -154,6 +158,36 @@ Tools marked **read** vs **write** for Read Only API keys.
 | `coset_generate_ai_workflow` | `POST /ai-workflow/chats/{chatId}/workflows` | W |
 | `coset_load_ai_workflow_context` | `POST /ai-workflow/chats/{chatId}/context` | W |
 | `coset_delete_ai_workflow_chat` | `DELETE /ai-workflow/chats/{chatId}` | W |
+
+### Workflow logs
+
+Read tools. Each one calls the matching [workflow log](./jobs-workflows-read#workflow-logs) route and returns only lines the session user is allowed to read. The check is the workflow Permissions flyout: the default rule (**All other users**) plus any user or group row. Effective access must be `logs` or `write`. `read` comes back `403`. `no_access` comes back `404`. `coset_list_logs` omits workflows the user cannot read. Lines do not include credential secrets. Pass `page` or `after_sequence`; the tool does not walk every page.
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `workflow_id` | `integer` | `coset_get_workflow_logs`. Also a filter on `coset_list_logs` |
+| `job_id` | `integer` | `coset_get_job_logs`. Also a filter on `coset_list_logs` |
+| `run_id` | `string` | `coset_get_job_run_logs`. Also a filter on `coset_list_logs` |
+| `level` | `string` | `debug`, `info`, `warning`, or `error` |
+| `q` | `string` | Substring on the line text |
+| `since`, `until` | `string` | ISO 8601 |
+| `include_children` | `boolean` | Root run: include child job lines. Default false |
+| `page`, `page_size` | `integer` | `page_size` max 100 |
+| `after_sequence` | `integer` | Lines after this `sequence` |
+
+Errors on one run, including child jobs:
+
+```json
+{
+  "name": "coset_get_job_run_logs",
+  "arguments": {
+    "run_id": "rjh_8f3a",
+    "level": "error",
+    "include_children": true,
+    "page_size": 100
+  }
+}
+```
 
 ### Workflow list search (`coset_list_workflows`)
 
@@ -598,7 +632,7 @@ Ship bundled prompts that reference [Automate with CoSet](/automate) playbooks:
 
 | Prompt | Primary tools |
 | --- | --- |
-| `investigate-failed-job` | `coset_request_job_error_analysis` (by root job id), `coset_get_job_error_analysis`, `coset_get_job_run`, `coset_get_job_run_error_analysis` |
+| `investigate-failed-job` | `coset_get_job_run`, `coset_get_job_run_logs` (`level: error`, `include_children: true`), `coset_get_job_run_error_analysis`, `coset_request_job_error_analysis` (by root job id), `coset_get_job_error_analysis` |
 | `triage-data-monitor-alerts` | `coset_list_data_monitor_alerts`, `coset_get_data_monitor` |
 | `period-close-status` | `coset_get_checklist`, `coset_list_checklist_items`, `coset_run_checklist_item` |
 | `run-sftp-pipeline` | `coset_list_workflows`, `coset_run_job`, `coset_get_job_run` |
@@ -609,7 +643,7 @@ Ship bundled prompts that reference [Automate with CoSet](/automate) playbooks:
 
 | Phase | Tool groups |
 | --- | --- |
-| **1 — Run & debug** | Jobs & workflows read + `coset_run_job` + `coset_request_job_error_analysis` / run-id variant + error analysis reads |
+| **1 — Run & debug** | Jobs & workflows read + `coset_run_job` + workflow log reads (`coset_get_job_run_logs` and the list/workflow/job variants) + `coset_request_job_error_analysis` / run-id variant + error analysis reads |
 | **2 — Data & alerts** | Warehouse query/export read, view definitions, data monitor alerts |
 | **3 — Close** | Checklists run, history, reset |
 | **4 — Platform** | Credentials, file stores, permissions, workflow create, AI chat |
