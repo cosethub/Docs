@@ -33,7 +33,7 @@ You point the MCP client at the MCP URL and authenticate once. CoSet holds the a
 | **Transport** | Streamable HTTP (preferred) or SSE, per MCP remote-server support in the client |
 | **Docs metadata** | Server advertises [llms.txt](https://cosethub.github.io/Docs/llms.txt) for agent discovery |
 
-Most SaaS orgs use **portal.cosethub.com** (same host as the [Public API](./index)). Custom / privately installed tenants use their own hostname (for example `https://{tenant}.cosethub.com/mcp`).
+Most SaaS orgs use **portal.cosethub.com** (same host as the [Public API](/api)). Custom / privately installed tenants use their own hostname (for example `https://{tenant}.cosethub.com/mcp`).
 
 ## In scope
 
@@ -41,23 +41,23 @@ Everything documented under Public API **except**:
 
 | Excluded | Reason |
 | --- | --- |
-| [Auth & account](./auth) (`/health`, `/oauth/token`, `/me`, `/organizations/*`) | Auth is **how the client connects** to MCP, not a tool the model calls. Token / API key lives in the MCP client config. |
-| [Webhooks & events](./webhooks) | Webhooks are **push subscriptions** for your infrastructure (HTTPS callback URL, signing secret, retry policy). Agents should **poll** runs and alerts (`coset_get_job_run`, `coset_list_data_monitor_alerts`) or you run a separate webhook receiver — not register webhooks from inside the IDE. |
+| [Auth & account](/api/auth) (`/health`, `/oauth/token`, `/me`, `/organizations/*`) | Auth is **how the client connects** to MCP, not a tool the model calls. Token / API key lives in the MCP client config. |
+| [Webhooks & events](/api/webhooks) | Webhooks are **push subscriptions** for your infrastructure (HTTPS callback URL, signing secret, retry policy). Agents should **poll** runs and alerts (`coset_get_job_run`, `coset_list_data_monitor_alerts`) or you run a separate webhook receiver — not register webhooks from inside the IDE. |
 
 ## Included API domains
 
 | Domain | REST doc | MCP role |
 | --- | --- | --- |
-| [Conventions](./conventions) | Errors, pagination, idempotency | Shared client behavior; not separate tools |
-| [Credentials](./credentials) | CRUD + test (metadata only on read) | List/create/update/delete/test connections. Passwords and tokens are entered on a one-time form, not in chat |
-| [Warehouses](./warehouses) | Tables, view definitions, rows, exports | Query and load data; create and replace views |
-| [Data monitors](./data-monitors) | Monitors, conditions, alerts | Configure and triage exception feeds |
-| [Checklists](./checklists) | Boards, items, run, history | Period-close automation |
-| [Permissions & groups](./permissions) | Groups, users, table/view ACL | Admin agents only; gate behind `permissions:write` |
-| [File stores](./file-stores) | Browse, upload, download URLs | File landing zones for pipelines |
-| [Jobs & workflows — read](./jobs-workflows-read) | Types, definitions, runs, workflow logs, error analysis | Discover and inspect. Log tools return lines only when workflow access is `logs` or `write` |
-| [Jobs & workflows — write](./jobs-workflows-write) | Run job, create workflow, AI chat | Trigger and mutate |
-| [Recipes](./recipes) | Catalog and apply | Coming soon. List, read, apply, poll |
+| [Conventions](/api/conventions) | Errors, pagination, idempotency | Shared client behavior; not separate tools |
+| [Credentials](/api/credentials) | CRUD + test (metadata only on read) | List/create/update/delete/test connections. Passwords and tokens are entered on a one-time form, not in chat |
+| [Warehouses](/api/warehouses) | Tables, view definitions, rows, exports | Query and load data; create and replace views |
+| [Data monitors](/api/data-monitors) | Monitors, conditions, alerts | Configure and triage exception feeds |
+| [Checklists](/api/checklists) | Boards, items, run, history | Period-close automation |
+| [Permissions & groups](/api/permissions) | Groups, users, table/view ACL | Admin agents only; gate behind `permissions:write` |
+| [File stores](/api/file-stores) | Browse, upload, download URLs | File landing zones for pipelines |
+| [Jobs & workflows — read](/api/jobs-workflows-read) | Types, definitions, runs, workflow logs, error analysis | Discover and inspect. Log tools return lines only when workflow access is `logs` or `write` |
+| [Jobs & workflows — write](/api/jobs-workflows-write) | Run job, create workflow, AI chat | Trigger and mutate |
+| [Recipes](/api/recipes) | Catalog and apply | Coming soon. List, read, apply, poll |
 
 ## Authentication
 
@@ -73,7 +73,7 @@ The agent never sees your secret. The MCP **client** (Cursor, Claude Desktop, et
 
 If the API key has an **IP allow list**, allow the egress IPs of the MCP **client** host (the machine or cloud runner that opens the MCP session), not a separate “MCP package” host — CoSet’s MCP endpoint is already on your tenant.
 
-See [Auth & account](./auth) and the [API overview](./index) for issuing clients and keys.
+See [Auth & account](/api/auth) and the [API overview](/api) for issuing clients and keys.
 
 ## Getting started (Claude Code / Cursor)
 
@@ -111,7 +111,7 @@ claude mcp add --transport http coset https://portal.cosethub.com/mcp \
 4. The **hosted server** authorizes the session and calls CoSet REST.
 5. JSON/text comes back through MCP → model → reply.
 
-To poll a run, use `coset_get_job_run` (`GET /job-runs/{runId}`) — see [Jobs & workflows — read](./jobs-workflows-read).
+To poll a run, use `coset_get_job_run` (`GET /job-runs/{runId}`) — see [Jobs & workflows — read](/api/jobs-workflows-read).
 
 ## Tool design rules
 
@@ -161,7 +161,9 @@ Tools marked **read** vs **write** for Read Only API keys.
 
 ### Workflow logs
 
-Read tools. Each one calls the matching [workflow log](./jobs-workflows-read#workflow-logs) route and returns only lines the session user is allowed to read. The check is the workflow Permissions flyout: the default rule (**All other users**) plus any user or group row. Effective access must be `logs` or `write`. `read` comes back `403`. `no_access` comes back `404`. `coset_list_logs` omits workflows the user cannot read. Lines do not include credential secrets. Pass `page` or `after_sequence`; the tool does not walk every page.
+Planned, with the REST routes. These four tools are not registered on the hosted server. Until the routes exist, a call returns `501` `not_implemented`. Story and response shape: [Workflow logs](/api/jobs-workflows-read#workflow-logs).
+
+Read tools. Each one calls the matching [workflow log](/api/jobs-workflows-read#workflow-logs) route and returns only lines the session user is allowed to read. The check is the workflow Permissions flyout: the default rule (**All other users**) plus any user or group row. Effective access must be `logs` or `write`. `read` comes back `403`. `no_access` comes back `404`. `coset_list_logs` omits workflows the user cannot read. Lines do not include credential secrets. Pass `page` or `after_sequence`; the tool does not walk every page.
 
 | Argument | Type | Description |
 | --- | --- | --- |
@@ -191,7 +193,7 @@ Errors on one run, including child jobs:
 
 ### Workflow list search (`coset_list_workflows`)
 
-`coset_list_workflows` takes the same filters as [`GET /workflows`](./jobs-workflows-read#get-workflows). Use it to find trees by a job inside them, and by workflow name.
+`coset_list_workflows` takes the same filters as [`GET /workflows`](/api/jobs-workflows-read#get-workflows). Use it to find trees by a job inside them, and by workflow name.
 
 | Argument | Type | Description |
 | --- | --- | --- |
@@ -219,7 +221,7 @@ Workflows with an FTP Monitor on credential `8841`:
 
 The tool returns the workflow list (id, name, status). Call `coset_get_workflow` on a hit when you need the tree.
 
-Matching rules, repeated types, and the REST encoding of `parameters`: [Job and parameter search](./jobs-workflows-read#job-and-parameter-search).
+Matching rules, repeated types, and the REST encoding of `parameters`: [Job and parameter search](/api/jobs-workflows-read#job-and-parameter-search).
 
 ### Warehouses
 
@@ -246,11 +248,11 @@ Matching rules, repeated types, and the REST encoding of `parameters`: [Job and 
 | `coset_bulk_upsert_table_rows` | `POST .../rows/bulk` | W |
 | `coset_put_warehouse_metadata` | `PUT .../metadata` | W |
 
-`coset_list_views` returns names. `coset_get_view` returns the definition (joins, columns, where). `coset_create_view` and `coset_update_view` write that definition. Production side effect. Arguments are `warehouse_id` plus the [`ViewDefinition`](./warehouses#viewdefinition) fields. `view_name` is the schema-qualified name (`ref.position_breaks`). `coset_create_view` takes an optional `idempotency_key`, sent as `Idempotency-Key`. `coset_update_view` replaces the whole definition.
+`coset_list_views` returns names. `coset_get_view` returns the definition (joins, columns, where). `coset_create_view` and `coset_update_view` write that definition. Production side effect. Arguments are `warehouse_id` plus the [`ViewDefinition`](/api/warehouses#viewdefinition) fields. `view_name` is the schema-qualified name (`ref.position_breaks`). `coset_create_view` takes an optional `idempotency_key`, sent as `Idempotency-Key`. `coset_update_view` replaces the whole definition.
 
 `coset_query_view_rows` still only reads result rows. Row inserts and updates are not available on views.
 
-REST contract and both payloads: [Create view](./warehouses#post-warehouseswarehouseidviews). UI walkthroughs: [Reconciliation](/views/examples/reconciliation), [Group by & aggregates](/views/examples/group-by-aggregates).
+REST contract and both payloads: [Create view](/api/warehouses#post-warehouseswarehouseidviews). UI walkthroughs: [Reconciliation](/views/examples/reconciliation), [Group by & aggregates](/views/examples/group-by-aggregates).
 
 #### Create position breaks
 
@@ -328,7 +330,7 @@ Book versus custodian. Inner join on date, account, and security. Keep rows wher
 }
 ```
 
-Then `coset_query_view_rows` with `view_name` `ref.position_breaks`. Expected rows are on the [API example](./warehouses#position-breaks).
+Then `coset_query_view_rows` with `view_name` `ref.position_breaks`. Expected rows are on the [API example](/api/warehouses#position-breaks).
 
 #### Roll up market value by fund
 
@@ -367,11 +369,11 @@ One row per fund: `SUM(MarketValue)` and `COUNT(*)`.
 }
 ```
 
-To change the grain later, call `coset_update_view` with `view_name` `ref.mv_by_fund` and the same body plus a `Strategy` group-by column. That replace is [PUT view](./warehouses#put-warehouseswarehouseidviewsviewname). Expected rows: [Market value by fund](./warehouses#market-value-by-fund).
+To change the grain later, call `coset_update_view` with `view_name` `ref.mv_by_fund` and the same body plus a `Strategy` group-by column. That replace is [PUT view](/api/warehouses#put-warehouseswarehouseidviewsviewname). Expected rows: [Market value by fund](/api/warehouses#market-value-by-fund).
 
 ### Recipes
 
-Coming soon. These tools are not registered on the hosted server. Until they ship, calls fail with `501` `not_implemented`. Catalog ids and parameters: [Recipes](/recipes). REST: [Recipes API](./recipes).
+Coming soon. These tools are not registered on the hosted server. Until they ship, calls fail with `501` `not_implemented`. Catalog ids and parameters: [Recipes](/recipes). REST: [Recipes API](/api/recipes).
 
 | MCP tool | REST | RW |
 | --- | --- | --- |
@@ -567,7 +569,7 @@ What the client does:
 5. The elicitation id is single-use. A second submit, or a different user, is rejected.
 6. The server sends `notifications/elicitation/complete` with that `elicitationId`. The client retries `coset_create_credential_with_link` with the same `idempotency_key`.
 
-The retry returns credential metadata only, same shape as [`POST /credentials`](./credentials#post-credentials). `is_valid` stays null until `coset_test_credential`.
+The retry returns credential metadata only, same shape as [`POST /credentials`](/api/credentials#post-credentials). `is_valid` stays null until `coset_test_credential`.
 
 Decline or cancel leaves the credential in place without the secret. Call `coset_create_credential_with_link` again with the same `idempotency_key` to issue a new one-time form. Do not fall back to form-mode elicitation or to asking for the password in chat. MCP reserves URL mode for passwords, API keys, and access tokens.
 
@@ -673,8 +675,8 @@ That path is not the product default. Prefer the hosted MCP URL, or REST from sc
 
 | Doc | Use |
 | --- | --- |
-| [Public API overview](./index) | Auth, keys, IP restriction |
-| [Conventions](./conventions) | Errors, pagination, idempotency |
+| [Public API overview](/api) | Auth, keys, IP restriction |
+| [Conventions](/api/conventions) | Errors, pagination, idempotency |
 | [Automate with CoSet](/automate) | Problem → tree mapping for agents |
 | [Recipes](/recipes) | Catalog the coming-soon recipe tools apply |
 | [Trigger from scripts](/automate/trigger-from-scripts) | Same REST patterns without MCP |
