@@ -801,11 +801,11 @@ Scope `logs:read`. A run uses the workflow that owns it. Credential secrets are 
 
 #### Acceptance
 
-1. [Errors for one run, including child jobs](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-job-runsrunidlogs)
-2. [Who can read a line](https://cosethub.github.io/Docs/api/jobs-workflows-read/#who-can-read-a-line)
-3. [Lines from every workflow the caller can read](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-logs)
-4. [Lines for one workflow](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-workflowsworkflowidlogs)
-5. [Lines for one job](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-jobsjobidlogs)
+1. [`GET /job-runs/{runId}/logs`](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-job-runsrunidlogs)
+2. [`GET /logs`](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-logs)
+3. [`GET /workflows/{workflowId}/logs`](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-workflowsworkflowidlogs)
+4. [`GET /jobs/{jobId}/logs`](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-jobsjobidlogs)
+5. [Who can read a line](https://cosethub.github.io/Docs/api/jobs-workflows-read/#who-can-read-a-line)
 6. [Filters and paging](https://cosethub.github.io/Docs/api/jobs-workflows-read/#shared-query-parameters)
 7. [Line shape](https://cosethub.github.io/Docs/api/jobs-workflows-read/#workflowlogline)
 8. [MCP tools](https://cosethub.github.io/Docs/api/mcp/#workflow-logs)
