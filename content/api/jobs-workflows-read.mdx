@@ -791,7 +791,24 @@ data = response.json()
 Log lines for a workflow, a job, or one run. Run status stays on [`GET /job-runs/{runId}`](#get-job-runsrunid). AI error analysis stays on the `error-analysis` routes. Both analysis routes also require workflow access `logs` or `write`.
 
 > **Scopes:** `logs:read`  
-> **Status:** Planned
+> **Status:** Planned. These four routes are the contract to build. Until they are deployed, respond with `501` `not_implemented`.
+
+### Story
+
+**As an** operator or agent, **I can** query Bridge log lines for a workflow, a job, or one run, **so that** I can see why a run failed without opening the job history screen.
+
+Scope `logs:read`. A run uses the workflow that owns it. Credential secrets are already removed.
+
+#### Acceptance
+
+1. [Errors for one run, including child jobs](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-job-runsrunidlogs)
+2. [Who can read a line](https://cosethub.github.io/Docs/api/jobs-workflows-read/#who-can-read-a-line)
+3. [Lines from every workflow the caller can read](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-logs)
+4. [Lines for one workflow](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-workflowsworkflowidlogs)
+5. [Lines for one job](https://cosethub.github.io/Docs/api/jobs-workflows-read/#get-jobsjobidlogs)
+6. [Filters and paging](https://cosethub.github.io/Docs/api/jobs-workflows-read/#shared-query-parameters)
+7. [Line shape](https://cosethub.github.io/Docs/api/jobs-workflows-read/#workflowlogline)
+8. [MCP tools](https://cosethub.github.io/Docs/api/mcp/#workflow-logs)
 
 ### Who can read a line
 
