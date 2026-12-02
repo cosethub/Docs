@@ -247,10 +247,27 @@ Matching rules, repeated types, and the REST encoding of `parameters`: [Job and 
 | `coset_delete_table_row` | `DELETE .../rows/{rowId}` | W |
 | `coset_bulk_upsert_table_rows` | `POST .../rows/bulk` | W |
 | `coset_put_warehouse_metadata` | `PUT .../metadata` | W |
+| `coset_list_table_changes` | `GET /warehouses/{warehouseId}/table-changes` | R |
+| `coset_get_table_change` | `GET .../table-changes/{changeId}` | R |
+| `coset_revert_table_change` | `POST .../table-changes/{changeId}/revert` | W |
+| `coset_reinstate_table_change` | `POST .../table-changes/{changeId}/reinstate` | W |
 
 `coset_list_views` returns names. `coset_get_view` returns the definition (joins, columns, where). `coset_create_view` and `coset_update_view` write that definition. Production side effect. Arguments are `warehouse_id` plus the [`ViewDefinition`](/api/warehouses#viewdefinition) fields. `view_name` is the schema-qualified name (`ref.position_breaks`). `coset_create_view` takes an optional `idempotency_key`, sent as `Idempotency-Key`. `coset_update_view` replaces the whole definition.
 
 `coset_query_view_rows` still only reads result rows. Row inserts and updates are not available on views.
+
+#### Table changes
+
+| MCP tool | REST | RW | What it does |
+| --- | --- | --- | --- |
+| `coset_list_table_changes` | `GET /warehouses/{warehouseId}/table-changes` | R | List inserts, updates, and deletes. Optional `table_name`, `operation` (`insert`, `update`, `delete`), `source` (`frontend`, `mcp`, `ai_agent`, `workflow`), `page`, `page_size` |
+| `coset_get_table_change` | `GET /warehouses/{warehouseId}/table-changes/{changeId}` | R | One change, including previous and next values on an update |
+| `coset_revert_table_change` | `POST /warehouses/{warehouseId}/table-changes/{changeId}/revert` | W | Undo an applied change. Insert is removed, update returns to previous values, delete is restored |
+| `coset_reinstate_table_change` | `POST /warehouses/{warehouseId}/table-changes/{changeId}/reinstate` | W | Apply a reverted change again |
+
+`warehouse_id` is required on every tool. Get, revert, and reinstate also require `change_id`. Revert and reinstate are production side effects and return the updated change. Pass `page` and `page_size` on the list. Do not walk every page unless the caller asks.
+
+REST contract: [Table changes](/api/warehouses#table-changes).
 
 REST contract and both payloads: [Create view](/api/warehouses#post-warehouseswarehouseidviews). UI walkthroughs: [Reconciliation](/views/examples/reconciliation), [Group by & aggregates](/views/examples/group-by-aggregates).
 

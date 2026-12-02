@@ -36,6 +36,10 @@ Today, many warehouse operations go through ProcessServer websockets. Public RES
 | `POST` | [`/warehouses/{warehouseId}/tables/{tableName}/rows/bulk`](#post-warehouseswarehouseidtablestablenamerowsbulk) | Bulk upsert |
 | `POST` | [`/warehouses/{warehouseId}/exports`](#post-warehouseswarehouseidexports) | Start export |
 | `PUT` | [`/warehouses/{warehouseId}/metadata`](#put-warehouseswarehouseidmetadata) | UI metadata |
+| `GET` | [`/warehouses/{warehouseId}/table-changes`](#get-warehouseswarehouseidtable-changes) | List row changes |
+| `GET` | [`/warehouses/{warehouseId}/table-changes/{changeId}`](#get-warehouseswarehouseidtable-changeschangeid) | One row change |
+| `POST` | [`/warehouses/{warehouseId}/table-changes/{changeId}/revert`](#post-warehouseswarehouseidtable-changeschangeidrevert) | Undo a change |
+| `POST` | [`/warehouses/{warehouseId}/table-changes/{changeId}/reinstate`](#post-warehouseswarehouseidtable-changeschangeidreinstate) | Apply a reverted change again |
 
 Table and view **ACL management** (screen access, view roles, owners) is documented under [Permissions & groups](./permissions).
 
@@ -1354,3 +1358,128 @@ Update warehouse UI / display metadata (not connection secrets).
 #### Response `200 OK`
 
 Returns updated `WarehouseSummary`.
+
+---
+
+## Table changes
+
+Row inserts, updates, and deletes recorded against a warehouse. Each change names its source: `frontend`, `mcp`, `ai_agent`, or `workflow`. Revert undoes an applied change. Reinstate applies a reverted change again. The change stays in the list either way.
+
+MCP tools for the same calls: [Table changes](/api/mcp#table-changes).
+
+### `TableChange`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `id` | `integer` | Change ID |
+| `warehouse_id` | `integer` | Warehouse ID |
+| `operation` | `string` | `insert`, `update`, or `delete` |
+| `source` | `string` | `frontend`, `mcp`, `ai_agent`, or `workflow` |
+| `table_name` | `string` | Schema-qualified table name |
+| `row_count` | `integer` | Rows the change affected |
+| `occurred_at` | `string` | ISO 8601 |
+| `description` | `string` | What caused the change |
+| `is_reverted` | `boolean` | `true` after revert, until reinstate |
+| `field_changes` | `FieldChange[]` | Updates only. Empty for insert and delete |
+| `row_key` | `string \| null` | How the affected rows are identified, when known |
+
+### `FieldChange`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `field` | `string` | Column name |
+| `previous_value` | `any` | Value before the update |
+| `next_value` | `any` | Value after the update |
+
+### `GET /warehouses/{warehouseId}/table-changes`
+
+List changes, newest first.
+
+| | |
+| --- | --- |
+| **Status** | Planned |
+| **Scopes** | `warehouses:read` |
+
+#### Query parameters
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `table_name` | `string` | Optional. Schema-qualified names are accepted |
+| `operation` | `string` | Optional. `insert`, `update`, or `delete` |
+| `source` | `string` | Optional. `frontend`, `mcp`, `ai_agent`, or `workflow` |
+| `page` | `integer` | 1-based. Default `1` |
+| `page_size` | `integer` | Default `25` |
+
+#### Response `200 OK`
+
+```json
+{
+  "items": [
+    {
+      "id": 18,
+      "warehouse_id": 7,
+      "operation": "update",
+      "source": "frontend",
+      "table_name": "ref.security_master",
+      "row_count": 1,
+      "occurred_at": "2026-12-01T17:48:00Z",
+      "description": "Edited coupon and status",
+      "is_reverted": false,
+      "row_key": "CUSIP 037833100",
+      "field_changes": [
+        { "field": "Coupon", "previous_value": "2.50", "next_value": "2.75" },
+        { "field": "Status", "previous_value": "Active", "next_value": "Called" }
+      ]
+    }
+  ],
+  "pagination": {
+    "page": 1,
+    "page_size": 25,
+    "total_count": 1,
+    "has_more": false
+  }
+}
+```
+
+### `GET /warehouses/{warehouseId}/table-changes/{changeId}`
+
+One change, including `field_changes` for an update.
+
+| | |
+| --- | --- |
+| **Status** | Planned |
+| **Scopes** | `warehouses:read` |
+
+#### Response `200 OK`
+
+A `TableChange`.
+
+### `POST /warehouses/{warehouseId}/table-changes/{changeId}/revert`
+
+Undo a change that is still applied. An insert is removed, an update returns to its previous values, and a delete is restored. No request body.
+
+| | |
+| --- | --- |
+| **Status** | Planned |
+| **Scopes** | `warehouses:write` |
+
+#### Response `200 OK`
+
+The same `TableChange` with `is_reverted` set to `true`.
+
+A change that is already reverted is not reverted again. Use reinstate.
+
+### `POST /warehouses/{warehouseId}/table-changes/{changeId}/reinstate`
+
+Apply a reverted change again. No request body.
+
+| | |
+| --- | --- |
+| **Status** | Planned |
+| **Scopes** | `warehouses:write` |
+
+#### Response `200 OK`
+
+The same `TableChange` with `is_reverted` set to `false`.
+
+A change that is still applied is not reinstated. Use revert.
