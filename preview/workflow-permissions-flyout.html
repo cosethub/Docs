@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Permissions — Daily PB positions</title>
+  <link rel="stylesheet" href="https://unpkg.com/primeicons@7.0.0/primeicons.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="workflow-permissions-flyout.css" />
+</head>
+<body>
+  <div class="shell">
+    <aside class="nav">
+      <div class="nav-mark">CoSet</div>
+      <div class="nav-item">Administration</div>
+      <div class="nav-item nav-item-active">Workflow Automation</div>
+      <div class="nav-item">Databases</div>
+      <div class="nav-item">Checklists</div>
+    </aside>
+    <main class="page">
+      <header class="page-header">
+        <h1>Workflow Automation</h1>
+      </header>
+      <section class="workflow-list">
+        <div class="workflow-row">
+          <span>Nightly NAV pack</span>
+          <span class="status">Completed</span>
+        </div>
+        <div class="workflow-row workflow-row-selected">
+          <span>Daily PB positions</span>
+          <span class="status">Failed</span>
+        </div>
+        <div class="workflow-row">
+          <span>Geneva security check</span>
+          <span class="status">Completed</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="mask"></div>
+
+  <aside class="sidebar" aria-label="Workflow permissions">
+    <header class="sidebar-header">
+      <div>
+        <h2>Permissions</h2>
+        <p class="sidebar-subtitle">Daily PB positions</p>
+      </div>
+      <button type="button" class="icon-button" aria-label="Close">
+        <i class="pi pi-times"></i>
+      </button>
+    </header>
+
+    <div class="sidebar-content">
+      <section class="permissions">
+        <h3>Users and groups</h3>
+        <p class="hint">
+          Anyone without their own row gets the default rule. A user or group row replaces it.
+          No access on a user overrides a group.
+        </p>
+
+        <div class="permissions-list">
+          <div class="permission-row permission-row-default">
+            <div class="permission-row-name">
+              <span class="row-label">Default rule</span>
+              <span class="principal-name">All other users</span>
+            </div>
+            <div class="permission-row-actions">
+              <select class="dropdown" aria-label="Permission level for the default rule">
+                <option selected>No access</option>
+                <option>Read</option>
+                <option>Logs</option>
+                <option>Write</option>
+              </select>
+            </div>
+          </div>
+          <div class="divider"></div>
+
+          <div class="permission-row">
+            <div class="permission-row-name">
+              <span class="principal-name">Ops Lead</span>
+              <span class="principal-meta">ops.lead@example.com</span>
+            </div>
+            <div class="permission-row-actions">
+              <select class="dropdown" aria-label="Permission level for Ops Lead">
+                <option>No access</option>
+                <option>Read</option>
+                <option>Logs</option>
+                <option selected>Write</option>
+              </select>
+              <button type="button" class="remove-button" aria-label="Remove Ops Lead">
+                <i class="pi pi-minus-circle"></i>
+              </button>
+            </div>
+          </div>
+          <div class="divider"></div>
+
+          <div class="permission-row">
+            <div class="permission-row-name">
+              <span class="principal-name">Operations</span>
+              <span class="principal-meta">Group · 8 members</span>
+            </div>
+            <div class="permission-row-actions">
+              <select class="dropdown" aria-label="Permission level for Operations">
+                <option>No access</option>
+                <option selected>Read</option>
+                <option>Logs</option>
+                <option>Write</option>
+              </select>
+              <button type="button" class="remove-button" aria-label="Remove Operations">
+                <i class="pi pi-minus-circle"></i>
+              </button>
+            </div>
+          </div>
+          <div class="divider"></div>
+
+          <div class="permission-row">
+            <div class="permission-row-name">
+              <span class="principal-name">Analyst</span>
+              <span class="principal-meta">analyst@example.com</span>
+            </div>
+            <div class="permission-row-actions">
+              <select class="dropdown" aria-label="Permission level for Analyst">
+                <option>No access</option>
+                <option>Read</option>
+                <option selected>Logs</option>
+                <option>Write</option>
+              </select>
+              <button type="button" class="remove-button" aria-label="Remove Analyst">
+                <i class="pi pi-minus-circle"></i>
+              </button>
+            </div>
+          </div>
+          <div class="divider"></div>
+
+          <div class="permission-row">
+            <div class="permission-row-name">
+              <span class="principal-name">Contractor</span>
+              <span class="principal-meta">contractor@example.com</span>
+            </div>
+            <div class="permission-row-actions">
+              <select class="dropdown" aria-label="Permission level for Contractor">
+                <option selected>No access</option>
+                <option>Read</option>
+                <option>Logs</option>
+                <option>Write</option>
+              </select>
+              <button type="button" class="remove-button" aria-label="Remove Contractor">
+                <i class="pi pi-minus-circle"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <select class="dropdown add-dropdown" aria-label="Add user">
+          <option selected disabled>Add user</option>
+          <option>Middle Office</option>
+          <option>Price Ops</option>
+        </select>
+        <select class="dropdown add-dropdown" aria-label="Add group">
+          <option selected disabled>Add group</option>
+          <option>Fund Accounting</option>
+          <option>Technology</option>
+        </select>
+
+        <dl class="legend">
+          <div>
+            <dt>No access</dt>
+            <dd>Hidden. Overrides a group grant.</dd>
+          </div>
+          <div>
+            <dt>Read</dt>
+            <dd>Open the workflow, tree, and run status.</dd>
+          </div>
+          <div>
+            <dt>Logs</dt>
+            <dd>Read, plus logs and error analysis.</dd>
+          </div>
+          <div>
+            <dt>Write</dt>
+            <dd>Logs, plus edit, run, and manage access.</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+
+    <footer class="sidebar-footer">
+      <button type="button" class="button button-text">Cancel</button>
+      <button type="button" class="button button-primary">Save</button>
+    </footer>
+  </aside>
+</body>
+</html>
