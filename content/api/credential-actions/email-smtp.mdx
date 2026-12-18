@@ -1,0 +1,151 @@
+import { Callout } from 'nextra/components'
+
+# Email - SMTP actions
+
+Send mail from a workflow, the credential page or chat through an SMTP credential.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Recent sends](#recent-sends) | `smtp.recent_sends` | `read` | `rows` | `coset_credential_query` |
+| [Send message](#send-message) | `smtp.send_message` | `write` | `status` | `coset_credential_invoke` |
+| [Send test message](#send-test-message) | `smtp.send_test` | `write` | `status` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Recipient domains | Domains mail may go to, for example `fund.com`, `pb.example.com` |
+| Max recipients | Per message, across to, cc and bcc |
+| Allowed senders | From addresses this credential may use |
+
+---
+
+## Recent sends
+
+Messages sent with this credential through CoSet, with delivery errors.
+
+| | |
+| --- | --- |
+| **`action_id`** | `smtp.recent_sends` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `since` | `string` | No | ISO 8601 lower bound |
+| `max_results` | `integer` | No | 1–200, default 50 |
+
+### Result
+
+Columns: `sent_at`, `action_run_id`, `from`, `to_count`, `subject`, `status`, `error`.
+
+---
+
+## Send message
+
+Send a message with optional file-store attachments.
+
+| | |
+| --- | --- |
+| **`action_id`** | `smtp.send_message` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `from` | `string` | No | Default: the credential's sender |
+| `to` | `string[]` | Yes | Recipients |
+| `cc` | `string[]` | No | Copy |
+| `bcc` | `string[]` | No | Blind copy |
+| `subject` | `string` | Yes | Subject |
+| `body` | `string` | Yes | Body |
+| `body_format` | `string` | No | `text` (default) or `html` |
+| `attachments` | `string[]` | No | File-store item ids, max 10, 25 MB total |
+
+### Preview
+
+Resolved recipients, sender, subject, attachment names and sizes. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "message_id": "<cs-ar_01JF…@cosethub.com>",
+  "accepted": [
+    "ops@pb.example.com"
+  ],
+  "rejected": []
+}
+```
+
+---
+
+## Send test message
+
+Send a short test message to the caller's own address.
+
+| | |
+| --- | --- |
+| **`action_id`** | `smtp.send_test` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Preview
+
+The caller's address and the sender. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "to": "dan@fund.com",
+  "accepted": true
+}
+```
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Email - SMTP adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `502` | `session_unreachable` | The Bridge couldn't reach the SMTP server |
+| `401` | `remote_auth_failed` | The SMTP server rejected the stored login |
+| `422` | `recipient_rejected` | The server refused every recipient; `details.rejected` lists them |
+
+## Notes
+
+- A recipient outside the allowed domains blocks the whole send with `constraint_violation` before anything is sent.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Email - SMTP credential](/credentials/credential-types/email-smtp) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

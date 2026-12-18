@@ -3,6 +3,7 @@ export default {
   conventions: 'Conventions',
   auth: 'Auth & account',
   credentials: 'Credentials',
+  'credential-actions': 'Credential actions (coming soon)',
   warehouses: 'Warehouses',
   'data-monitors': 'Data monitors',
   checklists: 'Checklists',

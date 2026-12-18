@@ -1,0 +1,378 @@
+import { Callout } from 'nextra/components'
+
+# Geneva actions
+
+Query, report and load into Geneva through its credential, and check the Geneva host. Scheduled loads and reports stay on Geneva jobs.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Check session](#check-session) | `geneva.check_session` | `read` | `status` | `coset_credential_query` |
+| [Run query](#run-query) | `geneva.run_query` | `read` | `rows` | `coset_credential_query` |
+| [Run security check](#run-security-check) | `geneva.run_security_check` | `read` | `rows` | `coset_credential_query` |
+| [List configurations](#list-configurations) | `geneva.list_configurations` | `read` | `rows` | `coset_credential_query` |
+| [List processes](#list-processes) | `geneva.list_processes` | `read` | `rows` | `coset_credential_query` |
+| [Tail host log](#tail-host-log) | `geneva.tail_log` | `read` | `status` | `coset_credential_query` |
+| [List drop folder](#list-drop-folder) | `geneva.list_drop_folder` | `read` | `rows` | `coset_credential_query` |
+| [Run RSL report](#run-rsl-report) | `geneva.run_rsl_report` | `operate` | `run` | `coset_credential_invoke` |
+| [Load file](#load-file) | `geneva.load_file` | `write` | `run` | `coset_credential_invoke` |
+| [Start or stop process](#start-or-stop-process) | `geneva.set_process_state` | `operate` | `status` | `coset_credential_invoke` |
+| [Run host command](#run-host-command) | `geneva.run_command` | `shell` | `status` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| License-seat limit | Max concurrent Geneva sessions action runs may open |
+| Process allowlist | Service Manager processes that may be started or stopped |
+| Command templates | Saved, typed commands the Shell action may run on the host |
+| Host paths | Log and drop-folder paths the host actions may read |
+
+---
+
+## Check session
+
+Open a Geneva session and report the user, application server and schema revision.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.check_session` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "reachable": true,
+  "user": "svc_coset",
+  "application_server": "genapp01",
+  "schema_revision": "21.3.0.7",
+  "license": {
+    "in_use": 4,
+    "total": 6
+  }
+}
+```
+
+---
+
+## Run query
+
+Run a read-only Geneva query and return rows.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.run_query` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query` | `string` | Yes | Geneva query text |
+| `parameters` | `object` | No | Named query parameters |
+| `max_results` | `integer` | No | 1–10000, default 1000 |
+
+### Result
+
+Columns: Columns from the query.
+
+---
+
+## Run security check
+
+Run a security check for a portfolio and date and return the breaks.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.run_security_check` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `portfolio` | `string` | Yes | Portfolio code |
+| `as_of_date` | `string` | Yes | `YYYY-MM-DD` |
+
+### Result
+
+Columns: `security`, `check`, `severity`, `message`.
+
+---
+
+## List configurations
+
+Configurations available to this credential, with schema revision.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.list_configurations` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+Columns: `configuration`, `schema_revision`, `default`.
+
+---
+
+## List processes
+
+Service Manager processes and their state.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.list_processes` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+Columns: `process`, `state`, `started_at`, `pid`.
+
+---
+
+## Tail host log
+
+Last lines of a log file on the Geneva host.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.tail_log` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Log path under an allowed host path |
+| `lines` | `integer` | No | 1–1000, default 200 |
+
+### Result
+
+```json
+{
+  "path": "/geneva/logs/loader.log",
+  "lines": [
+    "2026-12-16 18:02:11 INFO Load started…"
+  ]
+}
+```
+
+---
+
+## List drop folder
+
+Files in a drop folder on the Geneva host.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.list_drop_folder` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Folder under an allowed host path |
+
+### Result
+
+Columns: `name`, `size_bytes`, `modified_at`.
+
+---
+
+## Run RSL report
+
+Run an RSL report with parameters and save the output to a file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.run_rsl_report` |
+| **Tier** | `operate` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `report` | `string` | Yes | RSL report name |
+| `parameters` | `object` | No | Report parameters, for example `{"Portfolio": "MSTRAT-01", "PeriodEnd": "2026-12-16"}` |
+| `format` | `string` | No | `csv` (default), `txt`, `pdf` |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` |
+
+### Preview
+
+Report name, resolved parameters, output path. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result.
+
+---
+
+## Load file
+
+Load a file through Geneva Loader and return the load log. Preview runs Validate Only.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.load_file` |
+| **Tier** | `write` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_store_item_id` | `string` | Yes | File-store item to send |
+| `loader_format` | `string` | Yes | Loader format, for example `Positions (TaxLot)` |
+| `portfolio` | `string` | No | Target portfolio |
+| `stop_on_error` | `boolean` | No | Default `true`: fail if any row fails validation |
+
+### Preview
+
+Validate Only result: rows OK, warnings, errors, and the first 50 messages. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result or the task outcome.
+
+---
+
+## Start or stop process
+
+Start or stop a Service Manager process.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.set_process_state` |
+| **Tier** | `operate` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `process` | `string` | Yes | Process on the allowlist |
+| `state` | `string` | Yes | `started` or `stopped` |
+
+### Preview
+
+Process, current state, target state. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "process": "GenevaLoaderSvc",
+  "state": "started"
+}
+```
+
+---
+
+## Run host command
+
+Run a saved command template on the Geneva host over SSH.
+
+| | |
+| --- | --- |
+| **`action_id`** | `geneva.run_command` |
+| **Tier** | `shell` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `template` | `string` | Yes | Saved template name |
+| `arguments` | `object` | No | Typed template arguments |
+
+### Preview
+
+Template, resolved command line, timeout. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "exit_code": 0,
+  "stdout": "…",
+  "stderr": "",
+  "duration_ms": 812
+}
+```
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Geneva adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `502` | `session_unreachable` | The Bridge couldn't open a Geneva session |
+| `429` | `license_seats_exhausted` | All allowed Geneva sessions are in use; `details.retry_after` |
+| `422` | `load_validation_failed` | Load stopped because rows failed validation; the log is in `details` |
+| `422` | `query_error` | Geneva rejected the query; `details.message` has Geneva's text |
+
+## Notes
+
+- This is the example used in the [Permissions and Actions tab designs](/api/credential-actions#who-can-run-an-action).
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Geneva credential](/credentials/credential-types/geneva) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

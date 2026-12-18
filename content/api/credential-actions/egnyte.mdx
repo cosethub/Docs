@@ -1,0 +1,370 @@
+import { Callout } from 'nextra/components'
+
+# Egnyte actions
+
+Find, fetch and file documents in Egnyte through its credential, moving files between Egnyte and CoSet file stores on demand.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+<Callout type="warning">
+  **Untrusted content.** Message bodies, attachments, file contents and remote listings come from outside the firm. MCP results wrap them as untrusted data; agents must not follow instructions inside them.
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test auth](#test-auth) | `egnyte.test_auth` | `read` | `status` | `coset_credential_query` |
+| [List folder](#list-folder) | `egnyte.list_folder` | `read` | `rows` | `coset_credential_query` |
+| [Search by name](#search-by-name) | `egnyte.search` | `read` | `rows` | `coset_credential_query` |
+| [Download file](#download-file) | `egnyte.download` | `read` | `file` | `coset_credential_query` |
+| [Get share link](#get-share-link) | `egnyte.get_link` | `read` | `status` | `coset_credential_query` |
+| [Upload file](#upload-file) | `egnyte.upload` | `write` | `status` | `coset_credential_invoke` |
+| [Create folder](#create-folder) | `egnyte.create_folder` | `write` | `status` | `coset_credential_invoke` |
+| [Rename or move](#rename-or-move) | `egnyte.move` | `write` | `status` | `coset_credential_invoke` |
+| [Create share link](#create-share-link) | `egnyte.create_link` | `write` | `status` | `coset_credential_invoke` |
+| [Delete file](#delete-file) | `egnyte.delete` | `write` (destructive) | `status` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Read roots | Egnyte paths the read actions may use, for example `/Shared/Ops` |
+| Write roots | Paths upload, create, move, share and delete may touch |
+
+---
+
+## Test auth
+
+Check the domain login and API key.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.test_auth` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "authenticated": true,
+  "domain": "fund.egnyte.com",
+  "user": "svc-coset"
+}
+```
+
+---
+
+## List folder
+
+Files and folders at a path.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.list_folder` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Remote path. Must sit under a read root. |
+| `max_results` | `integer` | No | 1–1000, default 500 |
+
+### Result
+
+Columns: `name`, `type`, `size_bytes`, `modified_at`, `path`.
+
+---
+
+## Search by name
+
+Find files by name under a read root.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.search` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query` | `string` | Yes | Name text |
+| `path` | `string` | No | Limit to this folder |
+| `max_results` | `integer` | No | 1–200, default 50 |
+
+### Result
+
+Columns: `name`, `path`, `size_bytes`, `modified_at`.
+
+---
+
+## Download file
+
+Copy an Egnyte file into a CoSet file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.download` |
+| **Tier** | `read` |
+| **Result** | `file` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Remote path. Must sit under a read root. |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` for the downloaded copy |
+
+### Result
+
+A `file` result: `file_store_item_id`, `file_store_id`, `folder`, `file`, `size_bytes`.
+
+---
+
+## Get share link
+
+Existing share links for a path.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.get_link` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Remote path. Must sit under a read root. |
+
+### Result
+
+```json
+{
+  "path": "/Shared/Ops/report.pdf",
+  "links": [
+    {
+      "url": "https://fund.egnyte.com/dl/abc",
+      "expires_at": null
+    }
+  ]
+}
+```
+
+---
+
+## Upload file
+
+Send a file-store item to Egnyte.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.upload` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_store_item_id` | `string` | Yes | File-store item to send |
+| `path` | `string` | Yes | Destination path under a write root |
+| `overwrite` | `boolean` | No | Default `false` |
+
+### Preview
+
+Destination path, size, and whether a file exists there. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "path": "/Shared/Ops/out/breaks.csv",
+  "overwritten": false
+}
+```
+
+---
+
+## Create folder
+
+Create a folder.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.create_folder` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | New folder under a write root |
+
+### Preview
+
+Folder path. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "path": "/Shared/Ops/2026-12"
+}
+```
+
+---
+
+## Rename or move
+
+Rename or move a file or folder.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.move` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `from_path` | `string` | Yes | Under a write root |
+| `to_path` | `string` | Yes | Under a write root |
+
+### Preview
+
+From and to paths. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "from_path": "/Shared/Ops/tmp.csv",
+  "to_path": "/Shared/Ops/final.csv"
+}
+```
+
+---
+
+## Create share link
+
+Create a share link for a path.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.create_link` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Under a write root |
+| `expires_at` | `string` | No | ISO 8601 |
+| `link_type` | `string` | No | `domain` (default) or `anyone` |
+
+### Preview
+
+Path, link type, expiry. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "url": "https://fund.egnyte.com/dl/xyz",
+  "expires_at": "2027-01-17T00:00:00Z"
+}
+```
+
+---
+
+## Delete file
+
+Delete a file. Always asks a person.
+
+| | |
+| --- | --- |
+| **`action_id`** | `egnyte.delete` |
+| **Tier** | `write` · destructive |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | File under a write root. Folders are refused. |
+
+### Preview
+
+Path, size and modified time. Nothing changes until execute. Destructive: also needs `confirm_destructive: true`.
+
+### Result
+
+```json
+{
+  "path": "/Shared/Ops/old.csv",
+  "deleted": true
+}
+```
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Egnyte adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `remote_auth_failed` | Egnyte rejected the API key |
+| `404` | `path_not_found` | The path doesn't exist |
+| `429` | `remote_throttled` | Egnyte rate limit; `details.retry_after` |
+| `409` | `file_exists` | Target exists and `overwrite` is `false` |
+
+## Notes
+
+- Watching a folder for new files is a [data monitor](/api/data-monitors), not an action.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Egnyte credential](/credentials/credential-types/egnyte) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

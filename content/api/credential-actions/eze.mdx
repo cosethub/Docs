@@ -1,0 +1,208 @@
+import { Callout } from 'nextra/components'
+
+# EZE Analytics actions
+
+Pull positions and transactions and run analytics queries in EZE through its credential.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+<Callout type="warning">
+  **Data licensing.** **Return data to agents** is off by default for EZE until the data license is reviewed. Confirm with compliance before you switch it on.
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test token](#test-token) | `eze.test_token` | `read` | `status` | `coset_credential_query` |
+| [List portfolios and books](#list-portfolios-and-books) | `eze.list_books` | `read` | `rows` | `coset_credential_query` |
+| [Pull positions](#pull-positions) | `eze.pull_positions` | `read` | `rows` | `coset_credential_query` |
+| [Pull transactions or orders](#pull-transactions-or-orders) | `eze.pull_transactions` | `read` | `rows` | `coset_credential_query` |
+| [Describe query](#describe-query) | `eze.describe_query` | `read` | `rows` | `coset_credential_query` |
+| [Run analytics query](#run-analytics-query) | `eze.run_query` | `operate` | `run` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Book allowlist | Portfolios or books the actions may read |
+
+---
+
+## Test token
+
+Get a client-credentials token and report its scope.
+
+| | |
+| --- | --- |
+| **`action_id`** | `eze.test_token` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "authenticated": true,
+  "client_id": "coset-ops",
+  "expires_in": 3600
+}
+```
+
+---
+
+## List portfolios and books
+
+Portfolios, books or accounts the client can see.
+
+| | |
+| --- | --- |
+| **`action_id`** | `eze.list_books` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+Columns: `book_id`, `name`, `type`.
+
+---
+
+## Pull positions
+
+Positions for a book and as-of date.
+
+| | |
+| --- | --- |
+| **`action_id`** | `eze.pull_positions` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `book_id` | `string` | Yes | Book |
+| `as_of_date` | `string` | Yes | `YYYY-MM-DD` |
+
+### Result
+
+Columns: `security`, `quantity`, `market_value`, `currency`, ….
+
+---
+
+## Pull transactions or orders
+
+Transactions or orders for a date range.
+
+| | |
+| --- | --- |
+| **`action_id`** | `eze.pull_transactions` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `string` | Yes | `transactions` or `orders` |
+| `book_id` | `string` | No | Book |
+| `start_date` | `string` | Yes | `YYYY-MM-DD` |
+| `end_date` | `string` | Yes | `YYYY-MM-DD`, max 31 days |
+
+### Result
+
+Columns: `id`, `trade_date`, `security`, `side`, `quantity`, `price`, ….
+
+---
+
+## Describe query
+
+Parameters a named analytics query expects.
+
+| | |
+| --- | --- |
+| **`action_id`** | `eze.describe_query` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query_name` | `string` | Yes | Named query |
+
+### Result
+
+Columns: `name`, `type`, `required`.
+
+---
+
+## Run analytics query
+
+Run a named analytics query and save the result.
+
+| | |
+| --- | --- |
+| **`action_id`** | `eze.run_query` |
+| **Tier** | `operate` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query_name` | `string` | Yes | Named query |
+| `parameters` | `object` | No | Query parameters |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` |
+
+### Preview
+
+Query, parameters, output path. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result.
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). EZE Analytics adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `remote_auth_failed` | EZE rejected the client credentials |
+| `429` | `remote_throttled` | EZE rate limit |
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [EZE Analytics credential](/credentials/credential-types/eze-analytics-interface) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

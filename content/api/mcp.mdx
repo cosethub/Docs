@@ -515,6 +515,20 @@ If the client did not declare `elicitation.url`, the tool still creates the cred
 
 OAuth credential types (Microsoft, Google) use the same tool. The one-time page sends the user through that provider’s login and stores the resulting token on the credential. The provider token is not copied into the MCP session.
 
+### Credential actions (coming soon)
+
+Act on a connected system through a named credential. Five tools cover every integration; the action's `input_schema` carries the specifics. Read and change are separate tools so "always allow" on reads never covers a write. Full definitions: [Credential actions — MCP](/api/credential-actions#mcp).
+
+| MCP tool | REST | RW |
+| --- | --- | --- |
+| `coset_list_credential_actions` | `GET /credentials/{credentialId}/actions` | R |
+| `coset_credential_query` | `POST /credentials/{credentialId}/actions/{actionId}/runs` (read actions) | R |
+| `coset_credential_invoke` | `POST /credentials/{credentialId}/actions/{actionId}/runs` (write, operate, shell) | W |
+| `coset_get_action_run` | `GET /action-runs/{actionRunId}` | R |
+| `coset_cancel_action_run` | `POST /action-runs/{actionRunId}/cancel` | W |
+
+Actions per integration: [Credential actions](/api/credential-actions#integrations).
+
 ### File stores
 
 | MCP tool | REST | RW |

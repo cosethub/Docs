@@ -1,0 +1,278 @@
+import { Callout } from 'nextra/components'
+
+# FTP/SFTP actions
+
+Browse, fetch and place files on an FTP or SFTP site through its credential. Use these to check whether a counterparty file landed or to fix a stuck transfer; scheduled transfers stay on FTP Download and FTP Upload jobs.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+<Callout type="warning">
+  **Untrusted content.** Message bodies, attachments, file contents and remote listings come from outside the firm. MCP results wrap them as untrusted data; agents must not follow instructions inside them.
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test host](#test-host) | `sftp.test_host` | `read` | `status` | `coset_credential_query` |
+| [List directory](#list-directory) | `sftp.list_directory` | `read` | `rows` | `coset_credential_query` |
+| [Stat path](#stat-path) | `sftp.stat` | `read` | `status` | `coset_credential_query` |
+| [Download file](#download-file) | `sftp.download` | `read` | `file` | `coset_credential_query` |
+| [Upload file](#upload-file) | `sftp.upload` | `write` | `status` | `coset_credential_invoke` |
+| [Rename or move](#rename-or-move) | `sftp.move` | `write` | `status` | `coset_credential_invoke` |
+| [Delete file](#delete-file) | `sftp.delete` | `write` (destructive) | `status` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Read roots | Paths the read actions may list or download from, for example `/inbound` |
+| Write roots | Paths upload, move and delete may touch, for example `/outbound` |
+
+---
+
+## Test host
+
+Connect, report the host key fingerprint and which auth method succeeded.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.test_host` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "reachable": true,
+  "latency_ms": 112,
+  "protocol": "sftp",
+  "host_key_sha256": "SHA256:Qm9v…",
+  "host_key_matches_saved": true,
+  "auth_method": "private_key"
+}
+```
+
+---
+
+## List directory
+
+List files and folders at a path.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.list_directory` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Remote path. Must sit under a read root. |
+| `pattern` | `string` | No | Glob filter, for example `*.csv` |
+| `max_results` | `integer` | No | 1–1000, default 500 |
+
+### Result
+
+Columns: `name`, `type`, `size_bytes`, `modified_at`.
+
+---
+
+## Stat path
+
+Size and modified time of one path.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.stat` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Remote path. Must sit under a read root. |
+
+### Result
+
+```json
+{
+  "path": "/inbound/positions_20261216.csv",
+  "exists": true,
+  "type": "file",
+  "size_bytes": 482113,
+  "modified_at": "2026-12-16T22:04:11Z"
+}
+```
+
+---
+
+## Download file
+
+Copy a remote file into a CoSet file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.download` |
+| **Tier** | `read` |
+| **Result** | `file` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Remote path. Must sit under a read root. |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` for the downloaded copy |
+
+### Result
+
+A `file` result: `file_store_item_id`, `file_store_id`, `folder`, `file`, `size_bytes`.
+
+---
+
+## Upload file
+
+Send a file-store item to the remote site.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.upload` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_store_item_id` | `string` | Yes | File-store item to send |
+| `remote_path` | `string` | Yes | Destination path. Must sit under a write root. |
+| `overwrite` | `boolean` | No | Default `false`. `true` replaces an existing file. |
+
+### Preview
+
+Destination path, file size, and whether a file already exists there. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "remote_path": "/outbound/breaks_20261216.csv",
+  "size_bytes": 20211,
+  "overwritten": false
+}
+```
+
+---
+
+## Rename or move
+
+Rename or move a remote file.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.move` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `from_path` | `string` | Yes | Current path, under a write root |
+| `to_path` | `string` | Yes | New path, under a write root |
+
+### Preview
+
+From and to paths, and whether the destination exists. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "from_path": "/outbound/tmp/breaks.csv",
+  "to_path": "/outbound/breaks_20261216.csv"
+}
+```
+
+---
+
+## Delete file
+
+Delete a remote file. Always asks a person.
+
+| | |
+| --- | --- |
+| **`action_id`** | `sftp.delete` |
+| **Tier** | `write` · destructive |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | File under a write root. Folders are refused. |
+
+### Preview
+
+Path, size and modified time of the file that will be deleted. Nothing changes until execute. Destructive: also needs `confirm_destructive: true`.
+
+### Result
+
+```json
+{
+  "path": "/outbound/old/breaks_20261101.csv",
+  "deleted": true
+}
+```
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). FTP/SFTP adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `502` | `session_unreachable` | The Bridge couldn't reach the host |
+| `409` | `host_key_mismatch` | The host key differs from the one saved on the credential |
+| `404` | `path_not_found` | The path doesn't exist |
+| `403` | `remote_permission_denied` | The remote server refused the operation |
+| `409` | `file_exists` | Upload or move target exists and `overwrite` is `false` |
+
+## Notes
+
+- Watching a directory for new files is a [data monitor](/api/data-monitors), not an action.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [FTP/SFTP credential](/credentials/credential-types/ftp-sftp) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

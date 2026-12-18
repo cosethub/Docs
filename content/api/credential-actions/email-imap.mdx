@@ -1,0 +1,248 @@
+import { Callout } from 'nextra/components'
+
+# Email - IMAP actions
+
+Find, read and file messages in an inbound mailbox through an IMAP credential. Use these to pull a broker attachment into a file store or check whether today's statement arrived.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+<Callout type="warning">
+  **Untrusted content.** Message bodies, attachments, file contents and remote listings come from outside the firm. MCP results wrap them as untrusted data; agents must not follow instructions inside them.
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [List folders](#list-folders) | `imap.list_folders` | `read` | `rows` | `coset_credential_query` |
+| [Search messages](#search-messages) | `imap.search_messages` | `read` | `rows` | `coset_credential_query` |
+| [Read message](#read-message) | `imap.read_message` | `read` | `status` | `coset_credential_query` |
+| [Download attachments](#download-attachments) | `imap.download_attachments` | `read` | `file` | `coset_credential_query` |
+| [Mark read, unread or flagged](#mark-read-unread-or-flagged) | `imap.set_flags` | `write` | `status` | `coset_credential_invoke` |
+| [Move or copy messages](#move-or-copy-messages) | `imap.move_messages` | `write` | `status` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Folder allowlist | Folders the actions may read or move messages into, for example `INBOX`, `INBOX/Brokers` |
+
+---
+
+## List folders
+
+Folders in the mailbox.
+
+| | |
+| --- | --- |
+| **`action_id`** | `imap.list_folders` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+Columns: `folder`, `messages`, `unread`.
+
+---
+
+## Search messages
+
+Find messages by sender, subject, date and read state.
+
+| | |
+| --- | --- |
+| **`action_id`** | `imap.search_messages` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `folder` | `string` | No | Default `INBOX` |
+| `from` | `string` | No | Sender address or domain |
+| `subject_contains` | `string` | No | Text in the subject |
+| `since` | `string` | No | ISO 8601 lower bound |
+| `before` | `string` | No | ISO 8601 upper bound |
+| `unread_only` | `boolean` | No | Default `false` |
+| `has_attachments` | `boolean` | No | Default `false` |
+| `max_results` | `integer` | No | 1–200, default 50 |
+
+### Result
+
+Columns: `message_id`, `folder`, `from`, `subject`, `received_at`, `unread`, `attachment_count`.
+
+---
+
+## Read message
+
+Headers and body of one message. The body is untrusted content.
+
+| | |
+| --- | --- |
+| **`action_id`** | `imap.read_message` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message_id` | `string` | Yes | From Search messages |
+| `include_html` | `boolean` | No | Default `false` (plain text only) |
+
+### Result
+
+```json
+{
+  "message_id": "<a1b2@pb.example.com>",
+  "from": "ops@pb.example.com",
+  "to": [
+    "recs@fund.com"
+  ],
+  "subject": "Positions 12/16",
+  "received_at": "2026-12-16T23:10:02Z",
+  "body_text": "[untrusted] Attached are…",
+  "attachments": [
+    {
+      "attachment_id": "2",
+      "name": "positions_20261216.csv",
+      "size_bytes": 482113
+    }
+  ]
+}
+```
+
+---
+
+## Download attachments
+
+Copy one or all attachments of a message into a file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `imap.download_attachments` |
+| **Tier** | `read` |
+| **Result** | `file` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message_id` | `string` | Yes | Message |
+| `attachment_ids` | `string[]` | No | Default: all attachments |
+| `output` | `object` | Yes | `file_store_id`, `folder`. File names keep the attachment names. |
+
+### Result
+
+A `file` result: `file_store_item_id`, `file_store_id`, `folder`, `file`, `size_bytes`.
+
+---
+
+## Mark read, unread or flagged
+
+Change read and flagged state on messages.
+
+| | |
+| --- | --- |
+| **`action_id`** | `imap.set_flags` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message_ids` | `string[]` | Yes | 1–100 messages |
+| `read` | `boolean` | No | Set read or unread |
+| `flagged` | `boolean` | No | Set or clear the flag |
+
+### Preview
+
+Number of messages and the flags that will change. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "updated": 3
+}
+```
+
+---
+
+## Move or copy messages
+
+Move or copy messages to another folder.
+
+| | |
+| --- | --- |
+| **`action_id`** | `imap.move_messages` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `message_ids` | `string[]` | Yes | 1–100 messages |
+| `to_folder` | `string` | Yes | Destination, on the folder allowlist |
+| `copy` | `boolean` | No | Default `false` (move) |
+
+### Preview
+
+Messages, source and destination folder. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "moved": 3,
+  "to_folder": "INBOX/Processed"
+}
+```
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Email - IMAP adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `502` | `session_unreachable` | The Bridge couldn't reach the mail server |
+| `401` | `remote_auth_failed` | The mail server rejected the stored login |
+| `404` | `message_not_found` | The message was moved or deleted |
+
+## Notes
+
+- Watching for new mail is a [data monitor](/api/data-monitors), not an action.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Email - IMAP credential](/credentials/credential-types/email-imap) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

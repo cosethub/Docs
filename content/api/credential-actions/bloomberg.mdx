@@ -1,0 +1,393 @@
+import { Callout } from 'nextra/components'
+
+# Bloomberg actions
+
+Request Bloomberg data on demand through a [Bloomberg](/credentials/credential-types/bloomberg) credential, without building a [Bloomberg to File](/workflows/job-types/bloomberg-to-file) job. Use these to check a price, look up a field, or backfill a short window. Scheduled extracts stay on the file jobs.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. The routes and MCP tools below are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, approval, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+<Callout type="warning">
+  **Data licensing.** Bloomberg data is licensed to the Server API appliance or to the logged-in terminal user. **Return data to agents** is off by default on Bloomberg credentials, so agents get file results only. Confirm with compliance what your Bloomberg agreement allows before you switch it on.
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result |
+| --- | --- | --- | --- |
+| [Check session](#check-session) | `bloomberg.check_session` | `read` | `status` |
+| [Search fields](#search-fields) | `bloomberg.search_fields` | `read` | `rows` |
+| [Reference data](#reference-data) | `bloomberg.reference_data` | `read` | `rows` |
+| [Historical data](#historical-data) | `bloomberg.historical_data` | `read` | `rows` |
+| [Intraday bars](#intraday-bars) | `bloomberg.intraday_bars` | `read` | `rows` |
+| [Entitlement failures](#entitlement-failures) | `bloomberg.entitlement_failures` | `read` | `rows` |
+| [Custom request](#custom-request) | `bloomberg.custom_request` | `operate` | `run` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP through `coset_credential_query` (read) and `coset_credential_invoke` (operate). See [Credential actions](/api/credential-actions#mcp).
+
+## Shared parameters
+
+### `session`
+
+The Bloomberg identity for the request. Same rules as the file jobs: Server API for an appliance, or Desktop API through BBComm with a logged-in terminal.
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `use_server_api` | `boolean` | No | `true` for SAPI / B-PIPE. Default from the credential's action defaults. |
+| `terminal_user_number` | `string` | Desktop API | Terminal user number |
+| `terminal_sn` | `string` | Desktop API | Terminal serial number |
+| `terminal_ws` | `string` | Desktop API | Terminal workstation number |
+
+Omit `session` to use the **action defaults** saved on the credential (new setting, Manage only). Requests that resolve to Desktop API with no logged-in terminal fail with `terminal_not_logged_in`.
+
+### Identifiers and fields
+
+- Securities are full Bloomberg identifiers with the yellow key: `AAPL US Equity`, `USGG10YR Index`, `EURUSD Curncy`.
+- Fields are Bloomberg mnemonics: `PX_LAST`, `NAME`, `CRNCY`. Use [Search fields](#search-fields) to find one.
+- If the credential has a **field allowlist**, any other field returns `constraint_violation`.
+
+### Request budget
+
+Each action has a cost in units, counted against the credential's **daily request budget** (set by a Manage holder). Set the budget to stay inside your Bloomberg data limits. Over budget returns `quota_exceeded` with `retry_after`. The cost is shown in every preview.
+
+| Action | Cost |
+| --- | --- |
+| Reference data | securities × fields |
+| Historical data | securities × fields |
+| Intraday bars | 1 per request |
+| Custom request | Estimated from the request; shown in the preview |
+| Check session, Search fields, Entitlement failures | 0 |
+
+### Per-security and per-field errors
+
+Bloomberg can answer part of a request. A bad identifier or an unentitled field does not fail the run. It comes back in `security_errors` and `field_errors` alongside the rows that did return.
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `security_errors` | `array` | `security`, `category` (`BAD_SEC`, `NOT_AUTHORIZED`, …), `message` |
+| `field_errors` | `array` | `security`, `field`, `category` (`BAD_FLD`, `NOT_APPLICABLE_TO_REF_DATA`, `NOT_AUTHORIZED`, …), `message` |
+
+---
+
+## Check session
+
+Open a session with the credential's host and port and report what it is.
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.check_session` |
+| **Tier** | `read` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `session` | `object` | No | See [`session`](#session) |
+
+### Result
+
+```json
+{
+  "reachable": true,
+  "latency_ms": 38,
+  "session_type": "desktop_api",
+  "terminal_logged_in": true,
+  "services": { "//blp/refdata": "open", "//blp/apiflds": "open" },
+  "budget": { "used_today": 1240, "daily_limit": 5000 }
+}
+```
+
+`terminal_logged_in` is `null` for Server API.
+
+---
+
+## Search fields
+
+Find Bloomberg field mnemonics by text, or describe known mnemonics. Use this before reference or historical requests so agents don't guess field names.
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.search_fields` |
+| **Tier** | `read` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query` | `string` | One of | Free text, for example `last price` |
+| `fields` | `string[]` | One of | Mnemonics to describe, max 50 |
+| `session` | `object` | No | See [`session`](#session) |
+
+### Result columns
+
+`mnemonic`, `field_id`, `description`, `datatype`, `category`, `historical` (`boolean`: usable in Historical data).
+
+---
+
+## Reference data
+
+Current values for a list of securities and fields. The on-demand form of [Bloomberg to File](/workflows/job-types/bloomberg-to-file).
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.reference_data` |
+| **Tier** | `read` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `securities` | `string[]` | Yes | 1–100 identifiers |
+| `fields` | `string[]` | Yes | 1–25 mnemonics |
+| `overrides` | `object[]` | No | `field`, `value`. Example: `{"field": "VWAP_DT", "value": "20261216"}` |
+| `session` | `object` | No | See [`session`](#session) |
+
+For more than 100 securities, use `deliver: "file"` with a [Bloomberg to File](/workflows/job-types/bloomberg-to-file) job, or split the request.
+
+### Example
+
+```json
+{
+  "mode": "execute",
+  "parameters": {
+    "securities": ["AAPL US Equity", "MSFT US Equity", "XYZ US Equity"],
+    "fields": ["PX_LAST", "CRNCY"]
+  }
+}
+```
+
+### Response `200 OK`
+
+```json
+{
+  "action_run_id": "ar_01JF9R2",
+  "status": "succeeded",
+  "billed": true,
+  "result": {
+    "columns": [
+      { "name": "security", "type": "string" },
+      { "name": "PX_LAST", "type": "number" },
+      { "name": "CRNCY", "type": "string" }
+    ],
+    "rows": [
+      ["AAPL US Equity", 251.38, "USD"],
+      ["MSFT US Equity", 487.11, "USD"]
+    ],
+    "truncated": false,
+    "total_rows": 2,
+    "security_errors": [
+      { "security": "XYZ US Equity", "category": "BAD_SEC", "message": "Unknown/Invalid security" }
+    ],
+    "field_errors": [],
+    "cost_units": 6
+  }
+}
+```
+
+---
+
+## Historical data
+
+A daily, weekly or monthly series for a date window. The on-demand form of [Bloomberg Historical to File](/workflows/job-types/bloomberg-historical-to-file).
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.historical_data` |
+| **Tier** | `read` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `securities` | `string[]` | Yes | 1–25 identifiers |
+| `fields` | `string[]` | Yes | 1–10 mnemonics that support history (see `historical` in [Search fields](#search-fields)) |
+| `start_date` | `string` | Yes | `YYYY-MM-DD`, inclusive |
+| `end_date` | `string` | Yes | `YYYY-MM-DD`, inclusive. Max 366 days after `start_date`. |
+| `periodicity` | `string` | No | `daily` (default), `weekly`, `monthly` |
+| `non_trading_days` | `string` | No | `omit` (default) or `previous_value` |
+| `currency` | `string` | No | ISO code to convert prices into |
+| `session` | `object` | No | See [`session`](#session) |
+
+Requests over 2,000 result rows run as `202 Accepted`; poll the run. With `deliver: "rows"` the response holds the first 200 rows and a file-store CSV of the full series.
+
+### Result columns
+
+`date`, `security`, then one column per field.
+
+```json
+{
+  "columns": [
+    { "name": "date", "type": "date" },
+    { "name": "security", "type": "string" },
+    { "name": "PX_LAST", "type": "number" }
+  ],
+  "rows": [
+    ["2026-12-15", "AAPL US Equity", 249.02],
+    ["2026-12-16", "AAPL US Equity", 251.38]
+  ],
+  "truncated": false,
+  "total_rows": 2,
+  "security_errors": [],
+  "field_errors": [],
+  "cost_units": 1
+}
+```
+
+---
+
+## Intraday bars
+
+Open, high, low, close and volume bars for one security over a time window.
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.intraday_bars` |
+| **Tier** | `read` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `security` | `string` | Yes | One identifier |
+| `event_type` | `string` | No | `TRADE` (default), `BID`, `ASK` |
+| `interval_minutes` | `integer` | Yes | 1–1440 |
+| `start_time` | `string` | Yes | ISO 8601 UTC |
+| `end_time` | `string` | Yes | ISO 8601 UTC. Max 7 days after `start_time`. |
+| `session` | `object` | No | See [`session`](#session) |
+
+### Result columns
+
+`time`, `open`, `high`, `low`, `close`, `volume`, `num_events`.
+
+---
+
+## Entitlement failures
+
+Fields and securities Bloomberg refused for this credential in recent runs, so an admin can see what to request from Bloomberg.
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.entitlement_failures` |
+| **Tier** | `read` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `since` | `string` | No | ISO 8601. Default: 7 days ago. |
+
+### Result columns
+
+`last_seen`, `security`, `field`, `category`, `message`, `count`, `last_action_run_id`.
+
+Read from CoSet's action run history; makes no Bloomberg call.
+
+---
+
+## Custom request
+
+Send a raw BLPAPI request that the other actions can't express, and write the response to a file. The on-demand form of [Custom Bloomberg to File](/workflows/job-types/custom-bloomberg-to-file).
+
+| | |
+| --- | --- |
+| **`action_id`** | `bloomberg.custom_request` |
+| **Tier** | `operate` |
+| **Result** | `run` → file |
+| **Status** | Planned |
+
+Off on every Bloomberg credential until a Manage holder switches it on. Under the default agent policy, a person approves each request.
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `service` | `string` | No | Default `//blp/refdata` |
+| `request_type` | `string` | Yes | BLPAPI request name, for example `ReferenceDataRequest`, `HistoricalDataRequest` |
+| `request` | `object` | Yes | Request elements as JSON, mirroring BLPAPI element names |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file`. Format `json` or `csv`. |
+| `session` | `object` | No | See [`session`](#session) |
+
+### Example
+
+```json
+{
+  "mode": "preview",
+  "parameters": {
+    "request_type": "ReferenceDataRequest",
+    "request": {
+      "securities": ["IBM US Equity"],
+      "fields": ["EQY_WEIGHTED_AVG_PX"],
+      "overrides": [
+        { "fieldId": "VWAP_START_TIME", "value": "10:00" },
+        { "fieldId": "VWAP_END_TIME", "value": "11:00" }
+      ]
+    },
+    "output": { "file_store_id": 12, "folder": "bloomberg/adhoc", "file": "ibm_vwap.json" }
+  },
+  "idempotency_key": "6c1f0b0e-2a7d-4c55-9a3f-2f6c1f0b0e11"
+}
+```
+
+The preview returns the estimated cost and the output path. After approval, `execute` returns `202 Accepted`; the finished run's `result` is a `file` result.
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Bloomberg adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `502` | `session_unreachable` | The Bridge couldn't reach the credential's host and port |
+| `409` | `terminal_not_logged_in` | Desktop API session with no terminal logged in |
+| `422` | `service_unavailable` | The Bloomberg service (`//blp/refdata`, …) didn't open |
+| `422` | `request_rejected` | Bloomberg rejected the whole request; `details.message` has Bloomberg's text |
+
+Per-security and per-field problems are not errors; see [Per-security and per-field errors](#per-security-and-per-field-errors).
+
+## MCP
+
+Bloomberg uses the shared [credential action tools](/api/credential-actions#mcp). Pass the `action_id` and the parameters above.
+
+| `action_id` | MCP tool |
+| --- | --- |
+| `bloomberg.check_session` | `coset_credential_query` |
+| `bloomberg.search_fields` | `coset_credential_query` |
+| `bloomberg.reference_data` | `coset_credential_query` |
+| `bloomberg.historical_data` | `coset_credential_query` |
+| `bloomberg.intraday_bars` | `coset_credential_query` |
+| `bloomberg.entitlement_failures` | `coset_credential_query` |
+| `bloomberg.custom_request` | `coset_credential_invoke` |
+
+Agents should call `bloomberg.search_fields` before reference or historical requests to confirm mnemonics. While Return data to agents is off, pass `deliver: "file"` to the read actions.
+
+```json
+{
+  "credential_id": 518,
+  "action_id": "bloomberg.historical_data",
+  "parameters": {
+    "securities": ["AAPL US Equity"],
+    "fields": ["PX_LAST"],
+    "start_date": "2026-11-01",
+    "end_date": "2026-12-16"
+  },
+  "deliver": "file",
+  "output": { "file_store_id": 12, "folder": "bloomberg/adhoc", "file": "aapl_px_history.csv" }
+}
+```
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Bloomberg credential](/credentials/credential-types/bloomberg) | Host, port, Server API vs Desktop API |
+| [Bloomberg to File](/workflows/job-types/bloomberg-to-file) | Scheduled current-value extracts |
+| [Bloomberg Historical to File](/workflows/job-types/bloomberg-historical-to-file) | Scheduled date-range extracts |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, errors, billing |

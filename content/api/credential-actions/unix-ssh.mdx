@@ -1,0 +1,274 @@
+import { Callout } from 'nextra/components'
+
+# Unix/SSH actions
+
+Run saved checks and fetch files on a Unix host through its SSH credential. The interactive form of Unix Health Monitor. There is no free-form shell.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test auth](#test-auth) | `ssh.test_auth` | `read` | `status` | `coset_credential_query` |
+| [Health check](#health-check) | `ssh.health_check` | `read` | `status` | `coset_credential_query` |
+| [List directory](#list-directory) | `ssh.list_directory` | `read` | `rows` | `coset_credential_query` |
+| [Tail log](#tail-log) | `ssh.tail_log` | `read` | `status` | `coset_credential_query` |
+| [Download file](#download-file) | `ssh.download` | `read` | `file` | `coset_credential_query` |
+| [Upload file](#upload-file) | `ssh.upload` | `write` | `status` | `coset_credential_invoke` |
+| [Run command template](#run-command-template) | `ssh.run_template` | `shell` | `status` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Command templates | Saved commands with typed arguments, created by Manage holders |
+| Path allowlist | Paths the file and log actions may use |
+| Timeout | Max seconds a command may run |
+
+---
+
+## Test auth
+
+Connect and report which auth method succeeded.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.test_auth` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "reachable": true,
+  "auth_method": "private_key",
+  "host_key_sha256": "SHA256:…"
+}
+```
+
+---
+
+## Health check
+
+Connectivity, disk, load and a named process.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.health_check` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `process` | `string` | No | Process name to check |
+
+### Result
+
+```json
+{
+  "load_1m": 0.42,
+  "disk": [
+    {
+      "mount": "/",
+      "used_pct": 71
+    }
+  ],
+  "process": {
+    "name": "bbcomm",
+    "running": true
+  }
+}
+```
+
+---
+
+## List directory
+
+Files in a directory.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.list_directory` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Under the path allowlist |
+
+### Result
+
+Columns: `name`, `type`, `size_bytes`, `modified_at`.
+
+---
+
+## Tail log
+
+Last lines of a log file.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.tail_log` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Under the path allowlist |
+| `lines` | `integer` | No | 1–1000, default 200 |
+
+### Result
+
+```json
+{
+  "path": "/var/log/app.log",
+  "lines": [
+    "…"
+  ]
+}
+```
+
+---
+
+## Download file
+
+Copy a host file into a file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.download` |
+| **Tier** | `read` |
+| **Result** | `file` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `path` | `string` | Yes | Under the path allowlist |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` for the downloaded copy |
+
+### Result
+
+A `file` result: `file_store_item_id`, `file_store_id`, `folder`, `file`, `size_bytes`.
+
+---
+
+## Upload file
+
+Send a file-store item to the host.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.upload` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_store_item_id` | `string` | Yes | File-store item to send |
+| `path` | `string` | Yes | Destination under the path allowlist |
+| `overwrite` | `boolean` | No | Default `false` |
+
+### Preview
+
+Destination path and size. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "path": "/data/in/file.csv",
+  "overwritten": false
+}
+```
+
+---
+
+## Run command template
+
+Run a saved command template with typed arguments.
+
+| | |
+| --- | --- |
+| **`action_id`** | `ssh.run_template` |
+| **Tier** | `shell` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `template` | `string` | Yes | Saved template name |
+| `arguments` | `object` | No | Typed arguments |
+
+### Preview
+
+Template, resolved command line, timeout. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "exit_code": 0,
+  "stdout": "…",
+  "stderr": "",
+  "duration_ms": 312
+}
+```
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Unix/SSH adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `502` | `session_unreachable` | The Bridge couldn't reach the host |
+| `409` | `host_key_mismatch` | Host key differs from the saved one |
+| `504` | `command_timeout` | The command ran past the timeout and was stopped |
+
+## Notes
+
+- Shell is blocked for agents by default.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Unix/SSH credential](/credentials/credential-types/unix-ssh) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |
