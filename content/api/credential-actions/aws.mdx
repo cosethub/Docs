@@ -1,0 +1,322 @@
+import { Callout } from 'nextra/components'
+
+# Amazon IAM actions
+
+See and operate AWS resources through an Amazon IAM credential: S3 objects, EC2 instances, Lambda, CloudWatch and AWS Automation.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Who am I](#who-am-i) | `aws.whoami` | `read` | `status` | `coset_credential_query` |
+| [List S3 objects](#list-s3-objects) | `aws.list_s3_objects` | `read` | `rows` | `coset_credential_query` |
+| [Download S3 object](#download-s3-object) | `aws.download_s3_object` | `read` | `file` | `coset_credential_query` |
+| [List EC2 instances](#list-ec2-instances) | `aws.list_instances` | `read` | `rows` | `coset_credential_query` |
+| [Read CloudWatch](#read-cloudwatch) | `aws.read_metrics` | `read` | `rows` | `coset_credential_query` |
+| [Upload S3 object](#upload-s3-object) | `aws.upload_s3_object` | `write` | `status` | `coset_credential_invoke` |
+| [Start, stop or reboot instance](#start-stop-or-reboot-instance) | `aws.set_instance_state` | `operate` | `status` | `coset_credential_invoke` |
+| [Invoke Lambda](#invoke-lambda) | `aws.invoke_lambda` | `operate` | `status` | `coset_credential_invoke` |
+| [Run AWS Automation](#run-aws-automation) | `aws.run_automation` | `operate` | `run` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Bucket and prefix allowlist | S3 locations the actions may read or write |
+| Instance tag filter | Tags an instance must carry to be started, stopped or rebooted |
+| Lambda allowlist | Functions that may be invoked |
+| Automation allowlist | AWS Automation documents that may run |
+
+---
+
+## Who am I
+
+Account and ARN this key resolves to (STS). No secret material.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.whoami` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "account": "123456789012",
+  "arn": "arn:aws:iam::123456789012:user/coset-ops",
+  "region": "us-east-1"
+}
+```
+
+---
+
+## List S3 objects
+
+Objects under a bucket prefix.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.list_s3_objects` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `bucket` | `string` | Yes | Bucket |
+| `prefix` | `string` | No | Prefix |
+| `max_results` | `integer` | No | 1–1000, default 500 |
+
+### Result
+
+Columns: `key`, `size_bytes`, `last_modified`.
+
+---
+
+## Download S3 object
+
+Copy an S3 object into a file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.download_s3_object` |
+| **Tier** | `read` |
+| **Result** | `file` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `bucket` | `string` | Yes | Bucket |
+| `key` | `string` | Yes | Object key |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` for the downloaded copy |
+
+### Result
+
+A `file` result: `file_store_item_id`, `file_store_id`, `folder`, `file`, `size_bytes`.
+
+---
+
+## List EC2 instances
+
+Instances, state and tags.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.list_instances` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `region` | `string` | No | Default: credential region |
+| `tag_filter` | `object` | No | Tag key/value filter |
+
+### Result
+
+Columns: `instance_id`, `name`, `state`, `type`, `tags`.
+
+---
+
+## Read CloudWatch
+
+A CloudWatch metric or recent log events for a resource.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.read_metrics` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `kind` | `string` | Yes | `metric` or `logs` |
+| `target` | `object` | Yes | Metric namespace/name/dimensions, or log group |
+| `start` | `string` | No | Default -1 hour |
+
+### Result
+
+Columns: `timestamp`, `value_or_message`.
+
+---
+
+## Upload S3 object
+
+Upload a file-store item to S3.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.upload_s3_object` |
+| **Tier** | `write` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `file_store_item_id` | `string` | Yes | File-store item to send |
+| `bucket` | `string` | Yes | Bucket |
+| `key` | `string` | Yes | Object key |
+| `overwrite` | `boolean` | No | Default `false` |
+
+### Preview
+
+Bucket, key, size, and whether the key exists. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "bucket": "fund-ops",
+  "key": "out/breaks.csv",
+  "etag": "\"9b2c…\""
+}
+```
+
+---
+
+## Start, stop or reboot instance
+
+Change an EC2 instance's state.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.set_instance_state` |
+| **Tier** | `operate` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `instance_id` | `string` | Yes | Must match the tag filter |
+| `action` | `string` | Yes | `start`, `stop`, `reboot` |
+
+### Preview
+
+Instance, current state, requested action. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "instance_id": "i-0abc…",
+  "previous_state": "stopped",
+  "current_state": "pending"
+}
+```
+
+---
+
+## Invoke Lambda
+
+Invoke a Lambda function with a JSON payload.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.invoke_lambda` |
+| **Tier** | `operate` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `function` | `string` | Yes | On the Lambda allowlist |
+| `payload` | `object` | No | JSON payload |
+
+### Preview
+
+Function and payload. Nothing changes until execute.
+
+### Result
+
+```json
+{
+  "status_code": 200,
+  "response": {
+    "ok": true
+  }
+}
+```
+
+---
+
+## Run AWS Automation
+
+Run an AWS Automation document by name and return the run.
+
+| | |
+| --- | --- |
+| **`action_id`** | `aws.run_automation` |
+| **Tier** | `operate` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `document` | `string` | Yes | On the automation allowlist |
+| `parameters` | `object` | No | Document parameters |
+
+### Preview
+
+Document and parameters. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result or the task outcome.
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Amazon IAM adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `403` | `remote_access_denied` | The IAM policy doesn't allow the call |
+| `429` | `remote_throttled` | AWS throttled the request |
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Amazon IAM credential](/credentials/credential-types/amazon-iam) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

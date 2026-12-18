@@ -1,0 +1,273 @@
+import { Callout } from 'nextra/components'
+
+# Microsoft Power BI actions
+
+Export reports and refresh datasets on demand through a Power BI credential (service or on-premises report server bound by a Power BI Server Address).
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test auth](#test-auth) | `powerbi.test_auth` | `read` | `status` | `coset_credential_query` |
+| [List workspaces](#list-workspaces) | `powerbi.list_workspaces` | `read` | `rows` | `coset_credential_query` |
+| [List reports](#list-reports) | `powerbi.list_reports` | `read` | `rows` | `coset_credential_query` |
+| [List datasets](#list-datasets) | `powerbi.list_datasets` | `read` | `rows` | `coset_credential_query` |
+| [Describe report parameters](#describe-report-parameters) | `powerbi.describe_report` | `read` | `rows` | `coset_credential_query` |
+| [Last refresh](#last-refresh) | `powerbi.last_refresh` | `read` | `status` | `coset_credential_query` |
+| [Export report](#export-report) | `powerbi.export_report` | `operate` | `run` | `coset_credential_invoke` |
+| [Refresh dataset](#refresh-dataset) | `powerbi.refresh_dataset` | `operate` | `run` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+## Constraints
+
+Set by a Manage holder on the credential's Settings tab. Checked before anything is sent; a violation returns `constraint_violation`.
+
+| Constraint | What it limits |
+| --- | --- |
+| Workspace allowlist | Workspaces the actions may see and act on |
+
+---
+
+## Test auth
+
+Sign in as the master user or service principal and report the identity.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.test_auth` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "authenticated": true,
+  "identity_type": "service_principal",
+  "tenant_id": "6c0e…",
+  "server": "service"
+}
+```
+
+---
+
+## List workspaces
+
+Workspaces the identity can see.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.list_workspaces` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+Columns: `workspace_id`, `name`, `type`.
+
+---
+
+## List reports
+
+Reports in a workspace.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.list_reports` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workspace_id` | `string` | Yes | Workspace |
+
+### Result
+
+Columns: `report_id`, `name`, `dataset_id`, `report_type`.
+
+---
+
+## List datasets
+
+Datasets in a workspace.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.list_datasets` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workspace_id` | `string` | Yes | Workspace |
+
+### Result
+
+Columns: `dataset_id`, `name`, `is_refreshable`, `configured_by`.
+
+---
+
+## Describe report parameters
+
+Parameters a report accepts.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.describe_report` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workspace_id` | `string` | Yes | Workspace |
+| `report_id` | `string` | Yes | Report |
+
+### Result
+
+Columns: `name`, `type`, `required`, `default`.
+
+---
+
+## Last refresh
+
+Last refresh time, status and error for a dataset.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.last_refresh` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workspace_id` | `string` | Yes | Workspace |
+| `dataset_id` | `string` | Yes | Dataset |
+
+### Result
+
+```json
+{
+  "dataset_id": "b1c2…",
+  "status": "Failed",
+  "start_time": "2026-12-17T06:00:03Z",
+  "end_time": "2026-12-17T06:04:40Z",
+  "error": "Data source credentials expired"
+}
+```
+
+---
+
+## Export report
+
+Export a report to PDF or PowerPoint into a file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.export_report` |
+| **Tier** | `operate` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workspace_id` | `string` | Yes | Workspace |
+| `report_id` | `string` | Yes | Report |
+| `format` | `string` | Yes | `pdf` or `pptx` |
+| `parameters` | `object` | No | Report parameters |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` |
+
+### Preview
+
+Report, format, parameters and output path. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result.
+
+---
+
+## Refresh dataset
+
+Start a dataset refresh and return its final status.
+
+| | |
+| --- | --- |
+| **`action_id`** | `powerbi.refresh_dataset` |
+| **Tier** | `operate` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workspace_id` | `string` | Yes | Workspace |
+| `dataset_id` | `string` | Yes | Dataset |
+
+### Preview
+
+Dataset and its last refresh time. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result or the task outcome.
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Microsoft Power BI adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `remote_auth_failed` | Power BI rejected the identity |
+| `429` | `remote_throttled` | Power BI throttled the request; `details.retry_after` |
+| `409` | `refresh_in_progress` | A refresh is already running for the dataset |
+
+## Notes
+
+- **Power BI Server Address** has no actions of its own. Bind it to the Power BI credential for an on-premises report server.
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Microsoft Power BI credential](/credentials/credential-types/microsoft-power-bi) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

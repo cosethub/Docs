@@ -1,0 +1,141 @@
+import { Callout } from 'nextra/components'
+
+# Open Data actions
+
+Query public datasets through an Open Data credential and save the result.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test token](#test-token) | `opendata.test_token` | `read` | `status` | `coset_credential_query` |
+| [List datasets](#list-datasets) | `opendata.list_datasets` | `read` | `rows` | `coset_credential_query` |
+| [Describe dataset](#describe-dataset) | `opendata.describe_dataset` | `read` | `rows` | `coset_credential_query` |
+| [Query dataset](#query-dataset) | `opendata.query_dataset` | `read` | `rows` | `coset_credential_query` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+---
+
+## Test token
+
+Check the app token.
+
+| | |
+| --- | --- |
+| **`action_id`** | `opendata.test_token` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "valid": true
+}
+```
+
+---
+
+## List datasets
+
+Datasets the token can call.
+
+| | |
+| --- | --- |
+| **`action_id`** | `opendata.list_datasets` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `query` | `string` | No | Name filter |
+
+### Result
+
+Columns: `dataset_id`, `name`, `updated_at`.
+
+---
+
+## Describe dataset
+
+Fields in a dataset.
+
+| | |
+| --- | --- |
+| **`action_id`** | `opendata.describe_dataset` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dataset_id` | `string` | Yes | Dataset |
+
+### Result
+
+Columns: `field`, `type`, `description`.
+
+---
+
+## Query dataset
+
+Rows for a date and filter. Use `deliver` set to `file` to save as CSV.
+
+| | |
+| --- | --- |
+| **`action_id`** | `opendata.query_dataset` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dataset_id` | `string` | Yes | Dataset |
+| `date_field` | `string` | No | Field to filter on |
+| `start_date` | `string` | No | `YYYY-MM-DD` |
+| `end_date` | `string` | No | `YYYY-MM-DD` |
+| `filter` | `object` | No | Field equals value |
+| `max_results` | `integer` | No | 1–50000, default 1000 |
+
+### Result
+
+Columns: Columns from the dataset.
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). Open Data adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `remote_auth_failed` | The app token was rejected |
+| `429` | `remote_throttled` | Provider rate limit |
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [Open Data credential](/credentials/credential-types/open-data) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |

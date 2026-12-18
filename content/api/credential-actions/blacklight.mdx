@@ -1,0 +1,178 @@
+import { Callout } from 'nextra/components'
+
+# S3 Partners - Blacklight actions
+
+Pull short, borrow and rate extracts from Blacklight on demand, without waiting for the scheduled pull.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. These actions are not deployed yet and respond `501` `not_implemented`. Shared rules (tiers, permissions, approval, MCP tools, errors, billing) are on [Credential actions](/api/credential-actions).
+</Callout>
+
+<Callout type="warning">
+  **Data licensing.** **Return data to agents** is off by default for Blacklight until the data license is reviewed. Confirm with compliance before you switch it on.
+</Callout>
+
+## Actions
+
+| Action | `action_id` | Tier | Result | MCP tool |
+| --- | --- | --- | --- | --- |
+| [Test auth](#test-auth) | `blacklight.test_auth` | `read` | `status` | `coset_credential_query` |
+| [List extracts](#list-extracts) | `blacklight.list_extracts` | `read` | `rows` | `coset_credential_query` |
+| [Check today's file](#check-todays-file) | `blacklight.check_today` | `read` | `status` | `coset_credential_query` |
+| [Download latest extract](#download-latest-extract) | `blacklight.download_latest` | `read` | `file` | `coset_credential_query` |
+| [Run extract](#run-extract) | `blacklight.run_extract` | `operate` | `run` | `coset_credential_invoke` |
+
+Every action runs as `POST /credentials/{credentialId}/actions/{actionId}/runs` with the parameters below in `parameters`, or over MCP with `coset_credential_query` (read) or `coset_credential_invoke` (write, operate, shell). See [Credential actions](/api/credential-actions#mcp).
+
+---
+
+## Test auth
+
+Sign in to Blacklight.
+
+| | |
+| --- | --- |
+| **`action_id`** | `blacklight.test_auth` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+```json
+{
+  "authenticated": true
+}
+```
+
+---
+
+## List extracts
+
+Extracts available to the account.
+
+| | |
+| --- | --- |
+| **`action_id`** | `blacklight.list_extracts` |
+| **Tier** | `read` |
+| **Result** | `rows` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+None.
+
+### Result
+
+Columns: `extract`, `description`, `frequency`.
+
+---
+
+## Check today's file
+
+Whether today's file for an extract is available yet.
+
+| | |
+| --- | --- |
+| **`action_id`** | `blacklight.check_today` |
+| **Tier** | `read` |
+| **Result** | `status` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `extract` | `string` | Yes | Extract |
+
+### Result
+
+```json
+{
+  "extract": "shorts",
+  "available": true,
+  "published_at": "2026-12-17T11:02:00Z"
+}
+```
+
+---
+
+## Download latest extract
+
+Copy the last successful extract into a file store.
+
+| | |
+| --- | --- |
+| **`action_id`** | `blacklight.download_latest` |
+| **Tier** | `read` |
+| **Result** | `file` |
+| **MCP tool** | `coset_credential_query` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `extract` | `string` | Yes | Extract |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` for the downloaded copy |
+
+### Result
+
+A `file` result: `file_store_item_id`, `file_store_id`, `folder`, `file`, `size_bytes`.
+
+---
+
+## Run extract
+
+Run an extract for a date and a book or security set.
+
+| | |
+| --- | --- |
+| **`action_id`** | `blacklight.run_extract` |
+| **Tier** | `operate` |
+| **Result** | `run` |
+| **MCP tool** | `coset_credential_invoke` |
+| **Status** | Planned |
+
+### Parameters
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `extract` | `string` | Yes | Extract |
+| `as_of_date` | `string` | Yes | `YYYY-MM-DD` |
+| `securities` | `string[]` | No | Security set |
+| `book` | `string` | No | Book |
+| `output` | `object` | Yes | `file_store_id`, `folder`, `file` |
+
+### Preview
+
+Extract, date, universe size, output path. Nothing changes until execute.
+
+### Result
+
+Returns `202 Accepted` with an `action_run_id`. Poll the run; the finished `result` is a file result.
+
+---
+
+## Errors
+
+Shared errors are on [Credential actions](/api/credential-actions#errors). S3 Partners - Blacklight adds:
+
+| Status | Code | When |
+| --- | --- | --- |
+| `401` | `remote_auth_failed` | Blacklight rejected the login |
+| `404` | `extract_not_ready` | Today's file isn't published yet |
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [S3 Partners - Blacklight credential](/credentials/credential-types/s3-blacklight) | Connection settings |
+| [Credential actions](/api/credential-actions) | Tiers, permissions, approval, MCP tools, errors, billing |
