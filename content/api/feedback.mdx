@@ -5,11 +5,14 @@ import { Callout } from 'nextra/components'
 Report an issue or send feedback to the CoSet team from the conversation where it came up. The agent submits the details, so the user doesn't have to write a separate ticket.
 
 <Callout type="info">
-  **Coming soon.** This page is the contract to build. The route and the MCP tool are not deployed yet. The scope, and whether Read Only keys can submit, are not final.
+  **Coming soon.** This page is the contract to build. The route and the MCP tool are not deployed yet.
 </Callout>
 
 > **Base:** `/api/v1`  
-> **Auth:** `Authorization: Bearer {token}`
+> **Auth:** `Authorization: Bearer {token}`  
+> **Scope:** `feedback:write`
+
+Every key type has `feedback:write`, including **Read Only**. This is the only write a Read Only key can make. It sends text to the CoSet team and does not change anything in your organization.
 
 | Method | Path | Action | MCP tool |
 | --- | --- | --- | --- |
@@ -24,6 +27,7 @@ Submit one issue or one piece of feedback.
 | | |
 | --- | --- |
 | **Status** | Planned |
+| **Scopes** | `feedback:write` |
 | **Side effect** | Sends the text to the CoSet team |
 
 ### Request body
@@ -59,7 +63,7 @@ CoSet adds the organization, user and time from the authenticated caller. They a
 
 ```json
 {
-  "reference_id": "fb_01JG7K2M",
+  "reference_id": "FB-17012",
   "type": "issue",
   "submitted_at": "2026-12-29T15:04:22Z"
 }
@@ -77,7 +81,7 @@ Send the same `idempotency_key` when retrying. If the first call went through, t
 | --- | --- | --- | --- |
 | `400` | `validation_error` | A field is missing or invalid. The error names the field, and nothing is submitted | After fixing the field |
 | `401` | `unauthorized` | Missing or invalid token | After signing in again |
-| `403` | `forbidden` | The key can't submit feedback | No |
+| `403` | `forbidden` | The token lacks `feedback:write` | No |
 | `429` | `rate_limited` | Too many submissions from this user | Yes, after a wait |
 | `502` | `upstream_error` | The submission could not be delivered | Yes, with the same `idempotency_key` |
 
@@ -91,7 +95,7 @@ Errors use the shared [error envelope](/api/conventions#error-envelope).
 | --- | --- | --- |
 | `coset_submit_feedback` | `POST /feedback` | W |
 
-The arguments are the request body fields above.
+The tool is available to every key type, including **Read Only**. The arguments are the request body fields above.
 
 ```json
 {
