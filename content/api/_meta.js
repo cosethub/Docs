@@ -13,5 +13,6 @@ export default {
   'jobs-workflows-write': 'Jobs & workflows — write',
   'job-parameter-schemas': 'Job parameter schemas',
   mcp: 'MCP server',
+  feedback: 'Feedback (coming soon)',
   webhooks: 'Webhooks & events',
 }

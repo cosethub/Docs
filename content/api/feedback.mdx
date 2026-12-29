@@ -1,0 +1,130 @@
+import { Callout } from 'nextra/components'
+
+# Feedback
+
+Report an issue or send feedback to the CoSet team from the conversation where it came up. The agent submits the details, so the user doesn't have to write a separate ticket.
+
+<Callout type="info">
+  **Coming soon.** This page is the contract to build. The route and the MCP tool are not deployed yet. The scope, and whether Read Only keys can submit, are not final.
+</Callout>
+
+> **Base:** `/api/v1`  
+> **Auth:** `Authorization: Bearer {token}`
+
+| Method | Path | Action | MCP tool |
+| --- | --- | --- | --- |
+| `POST` | [`/feedback`](#post-feedback) | Submit an issue or feedback | [`coset_submit_feedback`](#mcp) |
+
+---
+
+## `POST /feedback`
+
+Submit one issue or one piece of feedback.
+
+| | |
+| --- | --- |
+| **Status** | Planned |
+| **Side effect** | Sends the text to the CoSet team |
+
+### Request body
+
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `type` | `string` | Yes | `issue` for something that failed or returned the wrong result. `feedback` for anything else, including feature requests |
+| `title` | `string` | Yes | Short summary |
+| `description` | `string` | Yes | For an issue: what was attempted, what was expected and what happened |
+| `tool_name` | `string` | No | The MCP tool involved, for example `coset_query_view_rows` |
+| `error_message` | `string` | No | The error the agent received |
+| `idempotency_key` | `string` | No | UUID. Reuse it on a retry to avoid a duplicate. Also accepted as the `Idempotency-Key` header |
+
+CoSet adds the organization, user and time from the authenticated caller. They are not request fields, and the caller can't override them.
+
+```json
+{
+  "type": "issue",
+  "title": "Position breaks view returns no rows for one account",
+  "description": "Queried ref.position_breaks for as-of date 2026-12-28. Expected the quantity break shown in the product UI. The tool returned an empty list.",
+  "tool_name": "coset_query_view_rows",
+  "idempotency_key": "5d2f8a16-3c47-4b9e-8e10-7a6c1f0b9d32"
+}
+```
+
+### Response `201 Created`
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `reference_id` | `string` | Give this to the user so they can quote it to the CoSet team |
+| `type` | `string` | `issue` or `feedback` |
+| `submitted_at` | `string` | ISO 8601, UTC |
+
+```json
+{
+  "reference_id": "fb_01JG7K2M",
+  "type": "issue",
+  "submitted_at": "2026-12-29T15:04:22Z"
+}
+```
+
+A success response means the submission reached the CoSet team. If it could not be delivered, the call returns an error.
+
+### Retries
+
+Send the same `idempotency_key` when retrying. If the first call went through, the retry returns the original `reference_id` and does not create a second submission. Without a key, a retry can create a duplicate.
+
+### Errors
+
+| Status | Code | When | Retry |
+| --- | --- | --- | --- |
+| `400` | `validation_error` | A field is missing or invalid. The error names the field, and nothing is submitted | After fixing the field |
+| `401` | `unauthorized` | Missing or invalid token | After signing in again |
+| `403` | `forbidden` | The key can't submit feedback | No |
+| `429` | `rate_limited` | Too many submissions from this user | Yes, after a wait |
+| `502` | `upstream_error` | The submission could not be delivered | Yes, with the same `idempotency_key` |
+
+Errors use the shared [error envelope](/api/conventions#error-envelope).
+
+---
+
+## MCP
+
+| MCP tool | REST | RW |
+| --- | --- | --- |
+| `coset_submit_feedback` | `POST /feedback` | W |
+
+The arguments are the request body fields above.
+
+```json
+{
+  "name": "coset_submit_feedback",
+  "arguments": {
+    "type": "feedback",
+    "title": "Filter job runs by as-of date",
+    "description": "When reviewing the month-end close, I want to list job runs for one as-of date instead of paging through all runs.",
+    "tool_name": "coset_list_job_runs",
+    "idempotency_key": "b81e4c07-92d5-4f3a-a6c8-0e5d7f2b1a49"
+  }
+}
+```
+
+### Before submitting
+
+The tool description tells the agent to:
+
+1. Show the user the exact text and get their agreement.
+2. Leave out passwords, tokens, keys and customer data such as positions, account numbers and investor names. Check `error_message` too, because errors can contain them.
+3. Give the user the `reference_id` afterward. If the call fails, say that it was not sent.
+
+The agent submits only when the user agrees. Failed tool calls are not reported automatically.
+
+## Not included
+
+- Listing, updating or commenting on past submissions
+- File or screenshot attachments
+- A feedback form in the product UI
+
+## Related
+
+| Doc | Use |
+| --- | --- |
+| [MCP server](/api/mcp) | Connect a client; full tool catalog |
+| [Conventions](/api/conventions) | Errors, dates, idempotency |
